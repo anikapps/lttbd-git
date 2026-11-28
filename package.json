@@ -1,0 +1,36 @@
+{
+  "name": "ltt-bd-ghpages",
+  "version": "4.0.0-ghpages-free",
+  "private": true,
+  "description": "LTT BD V4 — Free-Tier (200 Pax) Static PWA for GitHub Pages + Supabase Free (Normalized PostgreSQL + 5 Edge Functions)",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0",
+    "build": "next build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:security": "node scripts/run-verification-tests.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.475.0",
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.16",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "autoprefixer": "^10.4.20",
+    "eslint": "^9.17.0",
+    "eslint-config-next": "^16.0.0",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2"
+  }
+}
