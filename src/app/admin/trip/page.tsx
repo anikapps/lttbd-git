@@ -306,7 +306,8 @@ export default function AdminTripConsolePage() {
     );
   }
 
-  const { trip, admins, invites, passengers, meetingPoints, headcounts, announcements, groupMessages = [], alerts, logs, stats } = detail;
+  const { trip, admins, invites, passengers: rawPassengers = [], meetingPoints = [], headcounts = [], announcements = [], groupMessages = [], alerts = [], logs = [], stats } = detail;
+  const passengers = rawPassengers.map((p: any) => ({ ...p, display_name: p.display_name || p.full_name_display || 'Passenger' }));
   const activeInvite = invites.find((i) => !i.is_revoked);
   const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
   const inviteUrl = activeInvite ? `${getPublicAppOrigin() || origin}/join/invite?token=${encodeURIComponent(activeInvite.token)}` : '';
@@ -325,9 +326,9 @@ export default function AdminTripConsolePage() {
     if (!passengerSearch.trim()) return true;
     const q = passengerSearch.trim().toLowerCase();
     return (
-      p.display_name.toLowerCase().includes(q) ||
+      (p.display_name || p.full_name_display || '').toLowerCase().includes(q) ||
       (p.tourist_code && p.tourist_code.toLowerCase().includes(q)) ||
-      p.contact_number_admin.toLowerCase().includes(q) ||
+      (p.contact_number_admin || '').toLowerCase().includes(q) ||
       p.effective_status.toLowerCase().includes(q)
     );
   });

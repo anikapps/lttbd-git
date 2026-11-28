@@ -52,8 +52,10 @@ function formatTimeAgo(isoDate: string | null): string {
   return `${diffHr}h ${diffMin % 60}m ago`;
 }
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
+function getInitials(name?: string | null): string {
+  const clean = String(name || 'LTT').trim();
+  if (!clean) return 'LT';
+  const parts = clean.split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
@@ -492,7 +494,7 @@ export function GroupMap({
     if (!sideSearch.trim()) return true;
     const q = sideSearch.trim().toLowerCase();
     return (
-      m.display_name.toLowerCase().includes(q) ||
+      (m.display_name || '').toLowerCase().includes(q) ||
       (m.tourist_code && m.tourist_code.toLowerCase().includes(q)) ||
       (m.subgroup_name && m.subgroup_name.toLowerCase().includes(q))
     );

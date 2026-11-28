@@ -158,6 +158,7 @@ Deno.serve(async (req: Request) => {
           serial_no: r.serial_no,
           tourist_code: member?.tourist_code || `LTT-${String(r.serial_no).padStart(3, '0')}`,
           full_name_display: r.full_name_display,
+          display_name: member?.display_name || r.full_name_display,
           subgroup_name: member?.subgroup_name || r.subgroup_name || 'Main Group',
           passport_masked: r.passport_masked,
           contact_number_admin: r.contact_number_admin,
