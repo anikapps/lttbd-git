@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch, getQueryParam } from '@/lib/api-client';
+import { AppLang, getSavedLang, UI_TEXT } from '@/lib/i18n';
 import {
   AlertTriangle,
   Radio,
@@ -16,10 +17,17 @@ import {
   Phone,
   CarTaxiFront,
   Share2,
+<<<<<<< HEAD
   X,
   ArrowRight,
   Compass,
   Users
+=======
+  Star,
+  Clock,
+  CheckCircle2,
+  X
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
 } from 'lucide-react';
 import GroupMap, { MapMarkerPerson } from '@/components/GroupMap';
 import MinimalNav from '@/components/MinimalNav';
@@ -69,10 +77,36 @@ export default function TouristHomeMapPage() {
 
   const [tripId, setTripId] = useState('');
   const [tripIdReady, setTripIdReady] = useState(false);
+<<<<<<< HEAD
   useEffect(() => {
     setTripId(getQueryParam('id'));
     setTripIdReady(true);
   }, []);
+=======
+  const [lang, setLang] = useState<AppLang>('en');
+  const [taxiLang, setTaxiLang] = useState<'en' | 'bn' | 'ms' | 'th' | 'ar' | 'zh'>('en');
+  const [onMyWaySent, setOnMyWaySent] = useState(false);
+  const [tripRating, setTripRating] = useState(5);
+  const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    setTripId(getQueryParam('id'));
+    setTripIdReady(true);
+    setLang(getSavedLang());
+    const onLang = (e: Event) => {
+      const next = (e as CustomEvent<AppLang>).detail;
+      if (next === 'en' || next === 'bn') setLang(next);
+    };
+    window.addEventListener('lttbd-lang-change', onLang);
+    const tick = setInterval(() => setNowTick(Date.now()), 30000);
+    return () => {
+      window.removeEventListener('lttbd-lang-change', onLang);
+      clearInterval(tick);
+    };
+  }, []);
+  const t = UI_TEXT[lang];
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
 
   const [state, setState] = useState<TouristMapStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,7 +129,11 @@ export default function TouristHomeMapPage() {
   const fetchGroupState = useCallback(async () => {
     if (!tripIdReady) return;
     if (!tripId) {
+<<<<<<< HEAD
       router.replace('/join');
+=======
+      setLoading(false);
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
       return;
     }
     try {
@@ -226,6 +264,52 @@ export default function TouristHomeMapPage() {
     await fetchGroupState();
   };
 
+<<<<<<< HEAD
+=======
+  const handleOnMyWay = async (mpTitle: string) => {
+    if (!tripId || onMyWaySent) return;
+    setOnMyWaySent(true);
+    try {
+      await apiFetch(`/api/tourist/trip/${tripId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_group_chat',
+          message: `🚌 On my way to ${mpTitle}!`
+        })
+      });
+    } catch {
+      setOnMyWaySent(false);
+    }
+  };
+
+  // When SOS is sent, immediately record it and redirect to the dedicated Operations Chat page!
+  const handleSubmitSos = async () => {
+    setSendingHelp(true);
+    try {
+      if (!tripId) return;
+      const res = await apiFetch(`/api/tourist/trip/${tripId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'emergency_help',
+          category: sosCategory,
+          note: sosDescription || sosCategory,
+          latitude: lastCoords?.lat ?? state?.me?.latitude ?? null,
+          longitude: lastCoords?.lng ?? state?.me?.longitude ?? null,
+          accuracy: lastCoords?.acc ?? state?.me?.accuracy ?? null
+        })
+      });
+      if (res.ok) {
+        setConfirmSosModal(false);
+        router.push(`/trip/chat?id=${encodeURIComponent(tripId)}&sos=1`);
+      }
+    } finally {
+      setSendingHelp(false);
+    }
+  };
+
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
   if (loading) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3 bg-slate-50 min-h-screen">
@@ -239,6 +323,7 @@ export default function TouristHomeMapPage() {
 
   if (tripCompleted || !state) {
     return (
+<<<<<<< HEAD
       <div className="flex-1 flex items-center justify-center p-6 text-center min-h-screen bg-slate-50">
         <div className="bg-white max-w-md w-full p-7 rounded-3xl border border-slate-200 shadow-lg space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
@@ -266,6 +351,57 @@ export default function TouristHomeMapPage() {
               className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold py-3 px-4"
             >
               Back to Home
+=======
+      <div className="flex-1 flex items-center justify-center p-6 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 min-h-screen">
+        <div className="bg-white max-w-md w-full p-7 rounded-3xl border border-slate-200 shadow-2xl text-center space-y-5">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-brand-600">
+              LTT BD • Journey Complete
+            </span>
+            <h1 className="text-xl font-black text-slate-900">Welcome Home!</h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Thank you for travelling with us. For your privacy, all live location records from this trip have been safely removed.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+            <div className="text-xs font-extrabold text-amber-900">How was your group tour experience?</div>
+            <div className="flex items-center justify-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => { setTripRating(star); setRatingSubmitted(true); }}
+                  className="p-1 transition hover:scale-110"
+                  aria-label={`Rate ${star} stars`}
+                >
+                  <Star className={`w-7 h-7 ${star <= tripRating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}`} />
+                </button>
+              ))}
+            </div>
+            {ratingSubmitted && (
+              <div className="text-xs font-bold text-emerald-700">
+                Thank you for your {tripRating}-star feedback!
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Link
+              href="/join"
+              className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shadow"
+            >
+              Join Another Upcoming Tour
+            </Link>
+            <Link
+              href="/"
+              className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
+            >
+              Return to LTT BD Home
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
             </Link>
           </div>
         </div>
@@ -306,7 +442,11 @@ export default function TouristHomeMapPage() {
   const taxiPhrases = getDestinationTaxiPhrases(trip.destination);
 
   return (
+<<<<<<< HEAD
     <div className="ltt-tourist-map-page ltt-has-bottom-nav flex-1 flex flex-col bg-slate-100 min-h-screen">
+=======
+    <div className="ltt-tourist-map-page flex-1 flex flex-col bg-slate-100 min-h-screen pb-20 md:pb-6">
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
       <MinimalNav
         tripId={tripId}
         tripName={trip.name}
@@ -320,6 +460,7 @@ export default function TouristHomeMapPage() {
         onToggleSharing={handleToggleSharing}
       />
 
+<<<<<<< HEAD
       <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-3.5 flex-1 flex flex-col">
         {/* Top Action Bar: Next Meeting Point + Group Pulse + High-Utility Travel Buttons (No duplicate SOS!) */}
         <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
@@ -350,6 +491,71 @@ export default function TouristHomeMapPage() {
               <span className="hidden md:inline text-xs text-slate-500 font-medium">
                 Tap any traveller on the map or list to check their location and get walking directions.
               </span>
+=======
+      <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4 flex-1 flex flex-col">
+        {/* Top Action Bar: Live Next Stop Countdown + One-Tap Utilities (Single clean SOS lives in top & bottom nav) */}
+        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          {nextMeetingPoint ? (() => {
+            const mpDist =
+              myLat !== null && myLng !== null
+                ? getDistanceMeters(myLat, myLng, nextMeetingPoint.latitude, nextMeetingPoint.longitude)
+                : null;
+            const walkMins = mpDist !== null ? Math.max(1, Math.round(mpDist / 75)) : null;
+            const schedIso = nextMeetingPoint.scheduled_at || nextMeetingPoint.scheduled_time;
+            const minsLeft = schedIso ? Math.round((new Date(schedIso).getTime() - nowTick) / 60000) : null;
+            const countdownLabel =
+              minsLeft !== null && Number.isFinite(minsLeft)
+                ? minsLeft > 0
+                  ? `Leaves in ${minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`}`
+                  : minsLeft >= -15
+                  ? 'Boarding now'
+                  : null
+                : null;
+            return (
+              <div className="min-w-0 flex-1 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNavTargetMember(null);
+                    setNavTargetMp(nextMeetingPoint);
+                  }}
+                  className="text-left min-w-0 flex-1"
+                >
+                  <div className="text-[10px] font-extrabold uppercase text-amber-800 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1"><Flag className="w-3 h-3" /> {t.nextStop}</span>
+                    {countdownLabel && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-200 text-amber-950 px-2 py-0.5">
+                        <Clock className="w-3 h-3" /> {countdownLabel}
+                      </span>
+                    )}
+                    {mpDist !== null && (
+                      <span className="text-amber-900 font-bold">
+                        · {formatDistance(mpDist)} ({walkMins} min walk)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs font-extrabold text-slate-900 truncate mt-0.5">
+                    {nextMeetingPoint.title}{nextMeetingPoint.notes ? ` — ${nextMeetingPoint.notes}` : ''}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={onMyWaySent}
+                  onClick={() => handleOnMyWay(nextMeetingPoint.title)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-extrabold shrink-0 transition ${
+                    onMyWaySent
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                      : 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm'
+                  }`}
+                >
+                  {onMyWaySent ? '✓ Sent to Leader' : t.onMyWay}
+                </button>
+              </div>
+            );
+          })() : (
+            <div className="text-xs text-slate-600 font-medium px-2">
+              Tap any traveller beside the map to inspect their live pin and get walking directions.
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
             </div>
           )}
 
@@ -535,6 +741,7 @@ export default function TouristHomeMapPage() {
               </button>
             </div>
 
+<<<<<<< HEAD
             {/* Local-Language High-Contrast Phrase Banner */}
             <div className="rounded-2xl bg-amber-400 text-slate-950 p-4 space-y-1">
               <div className="text-[10px] font-black uppercase tracking-widest opacity-80">
@@ -546,11 +753,40 @@ export default function TouristHomeMapPage() {
               <div className="text-xs font-bold opacity-85">
                 {taxiPhrases.callMyGuide}
               </div>
+=======
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                ['en', 'English'],
+                ['bn', 'বাংলা'],
+                ['ms', 'Malay'],
+                ['th', 'ไทย'],
+                ['ar', 'العربية'],
+                ['zh', '中文']
+              ] as const).map(([code, label]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setTaxiLang(code)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                    taxiLang === code
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
             </div>
 
             <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                Please Take Me To This Hotel
+              <div className="text-xs font-extrabold tracking-wide text-amber-300">
+                {taxiLang === 'en' && 'Please take me to this hotel:'}
+                {taxiLang === 'bn' && 'দয়া করে আমাকে এই হোটেলে নিয়ে যান:'}
+                {taxiLang === 'ms' && 'Sila bawa saya ke hotel ini:'}
+                {taxiLang === 'th' && 'กรุณาพาฉันไปที่โรงแรมนี้:'}
+                {taxiLang === 'ar' && 'يرجى أخذي إلى هذا الفندق:'}
+                {taxiLang === 'zh' && '请带我去这家酒店：'}
               </div>
               <div className="text-xl font-black leading-tight">
                 {trip.essentials?.hotel_name || trip.destination || 'Group Hotel'}

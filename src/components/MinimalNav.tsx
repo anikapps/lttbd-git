@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
 import type { SharingStatus } from '@/types/lttbd';
 import BrandIdentity from '@/components/BrandIdentity';
 import { apiFetch, getQueryParam } from '@/lib/api-client';
+<<<<<<< HEAD
 import { GUEST_UI_COPY, useGuestLang } from '@/lib/ux-helpers';
+=======
+import { AppLang, getSavedLang, setSavedLang, UI_TEXT } from '@/lib/i18n';
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
 import {
   Compass,
   Home,
@@ -21,7 +25,11 @@ import {
   WifiOff,
   LayoutDashboard,
   Phone,
+<<<<<<< HEAD
   Globe2,
+=======
+  Globe,
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
   X
 } from 'lucide-react';
 
@@ -65,6 +73,23 @@ export function MinimalNav({
   const isAdminArea = pathname.startsWith('/admin');
   const isJoinArea = pathname.startsWith('/join');
   const currentTripId = tripId || getQueryParam('id') || undefined;
+
+  const [lang, setLang] = useState<AppLang>('en');
+  useEffect(() => {
+    setLang(getSavedLang());
+    const handler = (e: Event) => {
+      const next = (e as CustomEvent<AppLang>).detail;
+      if (next === 'en' || next === 'bn') setLang(next);
+    };
+    window.addEventListener('lttbd-lang-change', handler);
+    return () => window.removeEventListener('lttbd-lang-change', handler);
+  }, []);
+  const t = UI_TEXT[lang];
+  const toggleLang = () => {
+    const next: AppLang = lang === 'en' ? 'bn' : 'en';
+    setLang(next);
+    setSavedLang(next);
+  };
 
   // Persistent SOS modal available on every tourist page
   const [sosModalOpen, setSosModalOpen] = useState(false);
@@ -177,6 +202,7 @@ export function MinimalNav({
             })}
           </nav>
 
+<<<<<<< HEAD
           <div className="flex items-center gap-2 ml-auto sm:ml-0">
             {isTouristArea && (
               <button
@@ -207,6 +233,24 @@ export function MinimalNav({
                         ? 'Reconnecting'
                         : t.sharingOn}
                 </span>
+=======
+          <div className="flex items-center gap-2">
+            {isTouristArea && (
+              <button
+                type="button"
+                onClick={toggleLang}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 text-xs font-extrabold text-slate-800 transition"
+                title="Switch English / বাংলা"
+              >
+                <Globe className="w-3.5 h-3.5 text-brand-600" />
+                <span>{lang === 'en' ? 'বাংলা' : 'EN'}</span>
+              </button>
+            )}
+            {typeof sharingEnabled === 'boolean' && onToggleSharing && (
+              <button type="button" onClick={onToggleSharing} className={`ltt-gps-toggle${sharingEnabled && sharingStatus === 'sharing' ? ' is-on' : ''}${sharingEnabled && sharingStatus === 'unavailable' ? ' is-unavailable' : ''}`} aria-pressed={sharingEnabled}>
+                {sharingEnabled && sharingStatus === 'sharing' ? <Radio size={15} /> : <WifiOff size={15} />}
+                <span>{!sharingEnabled ? t.sharingPaused : sharingStatus === 'unavailable' ? t.sharingUnavailable : sharingStatus === 'offline' ? t.sharingOffline : t.sharingOn}</span>
+>>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
                 <i />
               </button>
             )}
@@ -214,7 +258,7 @@ export function MinimalNav({
         </div>
       </header>
 
-      {/* Persistent Top Call Helpline + SOS Emergency Bar on every Tourist page */}
+      {/* Persistent Top {t.callHelpline} + SOS Emergency Bar on every Tourist page */}
       {isTouristArea && currentTripId && (
         <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 border-b border-white/10 px-3 sm:px-4 py-2 text-white">
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -362,6 +406,55 @@ export function MinimalNav({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Native-feeling Sticky Mobile Bottom Tab Bar (Thumb Zone) */}
+      {isTouristArea && currentTripId && (
+        <nav
+          aria-label="Mobile quick navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] px-2 py-1.5"
+        >
+          <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+            <Link
+              href={`/trip?id=${encodeURIComponent(currentTripId)}`}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                pathname === '/trip' || pathname === '/trip/' ? 'bg-blue-50 text-blue-700' : 'text-slate-600'
+              }`}
+            >
+              <MapPin className="w-5 h-5 mb-0.5" />
+              <span>{t.liveMap}</span>
+            </Link>
+            <Link
+              href={`/trip/chat?id=${encodeURIComponent(currentTripId)}`}
+              className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                pathname.startsWith('/trip/chat') ? 'bg-blue-50 text-blue-700' : 'text-slate-600'
+              }`}
+            >
+              <MessageCircle className="w-5 h-5 mb-0.5" />
+              <span>{t.messages}</span>
+              {hasActiveSos && <span className="absolute top-1 right-4 w-2 h-2 rounded-full bg-rose-600 animate-ping" />}
+            </Link>
+            <Link
+              href={`/trip/essentials?id=${encodeURIComponent(currentTripId)}`}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                pathname.startsWith('/trip/essentials') ? 'bg-blue-50 text-blue-700' : 'text-slate-600'
+              }`}
+            >
+              <Building2 className="w-5 h-5 mb-0.5" />
+              <span>{t.essentials}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setSosModalOpen(true)}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-extrabold transition ${
+                hasActiveSos ? 'bg-rose-600 text-white shadow' : 'bg-rose-50 text-rose-700'
+              }`}
+            >
+              <ShieldAlert className="w-5 h-5 mb-0.5" />
+              <span>{t.sosHelp}</span>
+            </button>
+          </div>
+        </nav>
       )}
     </>
   );
