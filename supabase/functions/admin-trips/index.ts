@@ -69,20 +69,14 @@ Deno.serve(async (req: Request) => {
         const activeAlerts = (alerts || []).filter((a) => !isResolvedStatus(a.status) && tripMap.has(a.trip_id));
         const activeTripsCount = visibleTrips.filter((t) => t.status === 'active').length;
         const upcomingTripsCount = visibleTrips.filter((t) => t.status === 'upcoming').length;
-<<<<<<< HEAD
         const completedTripsCount = visibleTrips.filter((t) => t.status === 'archived' || t.status === 'completed').length;
         const totalRosteredCount = (roster || []).filter((r) => tripMap.has(r.trip_id)).length;
         const totalRegisteredCount = (members || []).filter((m) => tripMap.has(m.trip_id)).length;
-=======
-        const completedTripsCount = visibleTrips.filter((t) => t.status === 'completed' || t.status === 'archived').length;
-        const registeredCount = (members || []).filter((m) => tripMap.has(m.trip_id)).length;
->>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
 
         return jsonResponse({
           mode: 'supabase',
           role: admin.role,
           metrics: {
-<<<<<<< HEAD
             totalTrips: visibleTrips.length,
             activeTrips: activeTripsCount,
             totalActiveTrips: activeTripsCount,
@@ -97,22 +91,6 @@ Deno.serve(async (req: Request) => {
             offlineTourists,
             activeAlertsCount: activeAlerts.length,
             activeEmergencyRequests: activeAlerts.length
-=======
-            totalActiveTrips: activeTripsCount,
-            upcomingTrips: upcomingTripsCount,
-            completedTrips: completedTripsCount,
-            totalRegisteredTourists: registeredCount,
-            currentlySharing,
-            stoppedSharing,
-            offlineTourists,
-            activeEmergencyRequests: activeAlerts.length,
-            totalTrips: visibleTrips.length,
-            activeTrips: activeTripsCount,
-            archivedTrips: completedTripsCount,
-            totalRostered: (roster || []).filter((r) => tripMap.has(r.trip_id)).length,
-            totalRegistered: registeredCount,
-            activeAlertsCount: activeAlerts.length
->>>>>>> 17918368c6dce3096c03ba2a947c6e0043680229
           },
           trips: visibleTrips.map((t) => ({
             ...t,

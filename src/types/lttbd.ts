@@ -68,7 +68,6 @@ export interface TripEssentialHub {
   embassy_name: string;
   embassy_phone: string;
   destination_tips?: string;
-  review_url?: string;
   flights?: FlightInfo[];
   checklist?: ChecklistItem[];
   itinerary: ItineraryItem[];

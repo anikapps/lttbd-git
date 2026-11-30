@@ -3,7 +3,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { apiFetch, getPublicAppOrigin, getQueryParam } from '@/lib/api-client';
-import { formatTripDateRange } from '@/lib/i18n';
 import {
   ArrowLeft,
   Upload,
@@ -2922,7 +2921,7 @@ export default function AdminTripConsolePage() {
               LTT BD • Group Onboarding QR
             </span>
             <h3 className="text-lg font-extrabold text-slate-900">{trip.name}</h3>
-            <div id="ltt-qr-print-wrap" className="flex justify-center">
+            <div className="flex justify-center">
               <RealQrCode
                 value={inviteUrl || ''}
                 size={200}
@@ -2949,20 +2948,6 @@ export default function AdminTripConsolePage() {
                 Copy Invite Link
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const win = window.open('', '_blank', 'width=800,height=1000');
-                if (!win) return;
-                const qrImg = document.querySelector('#ltt-qr-print-wrap img, #ltt-qr-print-wrap canvas, #ltt-qr-print-wrap svg');
-                const qrHtml = qrImg ? qrImg.outerHTML : '';
-                win.document.write(`<!doctype html><html><head><title>${trip.name} — Welcome QR Poster</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:48px 32px;color:#0f172a}h1{font-size:34px;margin:8px 0}p{font-size:18px;color:#475569}.box{border:4px solid #1d4ed8;border-radius:28px;padding:36px;max-width:560px;margin:24px auto}.code{font-size:28px;font-weight:900;letter-spacing:3px;background:#eff6ff;color:#1d4ed8;padding:12px 24px;border-radius:14px;display:inline-block;margin-top:16px}.help{margin-top:24px;font-size:20px;font-weight:800;color:#047857}</style></head><body><div style="font-weight:900;letter-spacing:2px;color:#1d4ed8">LTT BD • GROUP TRAVEL COMPANION</div><h1>${trip.name}</h1><p>${trip.destination} · ${formatTripDateRange(trip.start_date, trip.end_date)}</p><div class="box"><div style="font-weight:800;font-size:20px;margin-bottom:18px">Scan to Join Live Map, Schedule &amp; Helpline</div>${qrHtml}<div class="code">${activeInvite?.invitation_code || 'LTTBD'}</div><p style="font-size:13px;word-break:break-all;margin-top:14px">${inviteUrl}</p></div>${trip.organizer_contact ? `<div class="help">📞 Tour Helpline: ${trip.organizer_contact}</div>` : ''}<script>window.onload=()=>window.print();</script></body></html>`);
-                win.document.close();
-              }}
-              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold"
-            >
-              🖨️ Print A4 Airport / Bus Welcome Poster
-            </button>
           </div>
         </div>
       )}
