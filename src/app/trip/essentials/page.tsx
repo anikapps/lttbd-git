@@ -134,6 +134,8 @@ export default function TripEssentialsPage() {
         tripId={tripId}
         tripName={data.trip.name}
         userName={`${data.me.display_name} (${data.me.tourist_code})`}
+        organizerContact={data.trip.organizer_contact || data.trip.essentials?.organizer_hotline}
+        organizerName={data.trip.essentials?.organizer_name || 'Tour Organizer'}
       />
 
       <main className="max-w-4xl w-full mx-auto px-4 py-6 space-y-5 flex-1">

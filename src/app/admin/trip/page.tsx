@@ -148,19 +148,63 @@ export default function AdminTripConsolePage() {
   const [resolutionInput, setResolutionInput] = useState<Record<string, string>>({});
   const [replyInput, setReplyInput] = useState<Record<string, string>>({});
 
-  // Multi-admin form state
+  // Multi-admin / Tour Leader form state
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [newAdminName, setNewAdminName] = useState('');
-  const [newAdminRole, setNewAdminRole] = useState<AdminRole>('tour_manager');
+  const [newAdminRole, setNewAdminRole] = useState<AdminRole>('tour_leader');
 
-  // Trip Settings form state
+  // Full Edit Trip & Settings form state
+  const [editName, setEditName] = useState('');
+  const [editDest, setEditDest] = useState('');
+  const [editStart, setEditStart] = useState('');
+  const [editEnd, setEditEnd] = useState('');
+  const [editMaxPax, setEditMaxPax] = useState(200);
+  const [editStatus, setEditStatus] = useState<Trip['status']>('active');
+  const [editRequirePassport, setEditRequirePassport] = useState(false);
+  const [orgName, setOrgName] = useState('');
+  const [orgContact, setOrgContact] = useState('');
+  const [hotelName, setHotelName] = useState('');
+  const [hotelAddress, setHotelAddress] = useState('');
+  const [hotelPhone, setHotelPhone] = useState('');
+  const [hotelLat, setHotelLat] = useState('');
+  const [hotelLng, setHotelLng] = useState('');
+  const [airportName, setAirportName] = useState('');
+  const [airportTerminal, setAirportTerminal] = useState('');
+  const [localPolice, setLocalPolice] = useState('');
+  const [localMedical, setLocalMedical] = useState('');
+  const [embassyName, setEmbassyName] = useState('');
+  const [embassyPhone, setEmbassyPhone] = useState('');
+  const [destTips, setDestTips] = useState('');
   const [staleSec, setStaleSec] = useState(180);
   const [intervalSec, setIntervalSec] = useState(20);
   const [retentionDays, setRetentionDays] = useState(7);
   const [sepMeters, setSepMeters] = useState(500);
-  const [orgContact, setOrgContact] = useState('');
+  const editHydratedRef = React.useRef(false);
+  const prevOpenSosIdsRef = React.useRef<Set<string>>(new Set());
 
   const [confirmEndTrip, setConfirmEndTrip] = useState(false);
+
+  const playSosChime = useCallback(() => {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [880, 1175, 880, 1175].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.16);
+        osc.stop(ctx.currentTime + idx * 0.16 + 0.15);
+      });
+    } catch {
+      // AudioContext may be blocked until first click
+    }
+  }, []);
 
   const loadDetail = useCallback(async () => {
     try {
@@ -169,15 +213,50 @@ export default function AdminTripConsolePage() {
       if (!res.ok) return;
       const data = (await res.json()) as TripDetailResponse;
       setDetail(data);
-      setStaleSec(data.trip.stale_threshold_seconds || 180);
-      setIntervalSec(data.trip.update_interval_seconds || 20);
-      setRetentionDays(data.trip.retention_days || 7);
-      setSepMeters(data.trip.separation_threshold_meters || 500);
-      setOrgContact(data.trip.organizer_contact || '');
+
+      // Play audio chime if a brand-new active SOS alert arrived
+      const activeList = (data.alerts || []).filter(
+        (a) => !['Resolved', 'Closed', 'Cancelled', 'resolved'].includes(a.status)
+      );
+      const hasBrandNewSos =
+        prevOpenSosIdsRef.current.size > 0 &&
+        activeList.some((a) => !prevOpenSosIdsRef.current.has(a.id));
+      if (hasBrandNewSos) playSosChime();
+      prevOpenSosIdsRef.current = new Set(activeList.map((a) => a.id));
+
+      if (!editHydratedRef.current) {
+        editHydratedRef.current = true;
+        const ess = data.trip.essentials || ({} as Partial<TripEssentialHub>);
+        setEditName(data.trip.name || '');
+        setEditDest(data.trip.destination || '');
+        setEditStart(data.trip.start_date || '');
+        setEditEnd(data.trip.end_date || '');
+        setEditMaxPax(data.trip.max_tourists || 200);
+        setEditStatus(data.trip.status || 'active');
+        setEditRequirePassport(Boolean(data.trip.require_passport));
+        setOrgName(ess.organizer_name || '');
+        setOrgContact(data.trip.organizer_contact || ess.organizer_hotline || '');
+        setHotelName(ess.hotel_name || '');
+        setHotelAddress(ess.hotel_address || '');
+        setHotelPhone(ess.hotel_phone || '');
+        setHotelLat(typeof ess.hotel_lat === 'number' ? String(ess.hotel_lat) : '');
+        setHotelLng(typeof ess.hotel_lng === 'number' ? String(ess.hotel_lng) : '');
+        setAirportName(ess.airport_name || '');
+        setAirportTerminal(ess.airport_terminal || '');
+        setLocalPolice(ess.local_emergency_police || '');
+        setLocalMedical(ess.local_emergency_medical || '');
+        setEmbassyName(ess.embassy_name || '');
+        setEmbassyPhone(ess.embassy_phone || '');
+        setDestTips(ess.destination_tips || '');
+        setStaleSec(data.trip.stale_threshold_seconds || 180);
+        setIntervalSec(data.trip.update_interval_seconds || 20);
+        setRetentionDays(data.trip.retention_days || 7);
+        setSepMeters(data.trip.separation_threshold_meters || 500);
+      }
     } finally {
       setLoading(false);
     }
-  }, [tripId]);
+  }, [tripId, playSosChime]);
 
   useEffect(() => {
     if (adminSosFeedRef.current) {
@@ -2272,180 +2351,458 @@ export default function AdminTripConsolePage() {
           </div>
         )}
 
-        {/* SECTION 7: STAFF ROLES, TRIP SETTINGS & AUDIT TRAIL */}
+        {/* SECTION 7: FULL EDIT TRIP, TOUR LEADERS, & AUDIT TRAIL */}
         {activeSection === 'settings_audit' && (
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Settings className="w-4 h-4 text-brand-600" />
-                Tracking, Stale &amp; Retention Settings
-              </h3>
+          <div className="space-y-6">
+            {/* Full Edit Trip & Organizer Helpline Card */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-brand-600" />
+                    Edit Trip Details, Top Helpline &amp; Hotel Info
+                  </h3>
+                  <p className="text-slate-500 mt-0.5">
+                    Update any trip field live — changes sync immediately to all traveller phones, the Top Call Helpline bar, and the Show-to-Taxi card.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Trip Name</label>
+                  <input
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="e.g., Malaysia Discovery Tour"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Destination</label>
+                  <input
+                    type="text"
+                    value={editDest}
+                    onChange={(e) => setEditDest(e.target.value)}
+                    placeholder="e.g., Kuala Lumpur & Penang"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Trip Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as Trip['status'])}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"
+                  >
+                    <option value="upcoming">Upcoming</option>
+                    <option value="active">Active (Live)</option>
+                    <option value="completed">Completed</option>
+                    <option value="archived">Archived</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Start Date</label>
+                  <input
+                    type="date"
+                    value={editStart}
+                    onChange={(e) => setEditStart(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">End Date</label>
+                  <input
+                    type="date"
+                    value={editEnd}
+                    onChange={(e) => setEditEnd(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Max Travellers (up to 200)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={200}
+                    value={editMaxPax}
+                    onChange={(e) => setEditMaxPax(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              {/* Tour Organizer Top Helpline Highlight Box */}
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 grid md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-extrabold text-emerald-900 mb-1">
+                    Tour Organizer / Lead Name (Top Bar)
+                  </label>
+                  <input
+                    type="text"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    placeholder="e.g., Tanvir Ahmed (Tour Leader)"
+                    className="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-extrabold text-emerald-900 mb-1">
+                    Tour Organizer Top Call Helpline Number (Phone &amp; WhatsApp)
+                  </label>
+                  <input
+                    type="text"
+                    value={orgContact}
+                    onChange={(e) => setOrgContact(e.target.value)}
+                    placeholder="e.g., +8801830870731"
+                    className="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              {/* Hotel, Airport & Emergency Info */}
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Group Hotel Name</label>
+                  <input
+                    type="text"
+                    value={hotelName}
+                    onChange={(e) => setHotelName(e.target.value)}
+                    placeholder="Hotel name for Taxi Card"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Hotel Address</label>
+                  <input
+                    type="text"
+                    value={hotelAddress}
+                    onChange={(e) => setHotelAddress(e.target.value)}
+                    placeholder="Full street address"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Hotel Phone</label>
+                  <input
+                    type="text"
+                    value={hotelPhone}
+                    onChange={(e) => setHotelPhone(e.target.value)}
+                    placeholder="+60 ..."
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Hotel Latitude (optional)</label>
+                  <input
+                    type="text"
+                    value={hotelLat}
+                    onChange={(e) => setHotelLat(e.target.value)}
+                    placeholder="e.g., 3.1499"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Hotel Longitude (optional)</label>
+                  <input
+                    type="text"
+                    value={hotelLng}
+                    onChange={(e) => setHotelLng(e.target.value)}
+                    placeholder="e.g., 101.7137"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Airport &amp; Terminal</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={airportName}
+                      onChange={(e) => setAirportName(e.target.value)}
+                      placeholder="Airport"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2"
+                    />
+                    <input
+                      type="text"
+                      value={airportTerminal}
+                      onChange={(e) => setAirportTerminal(e.target.value)}
+                      placeholder="Terminal"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Local Police / Medical</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={localPolice}
+                      onChange={(e) => setLocalPolice(e.target.value)}
+                      placeholder="Police (e.g., 999)"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2"
+                    />
+                    <input
+                      type="text"
+                      value={localMedical}
+                      onChange={(e) => setLocalMedical(e.target.value)}
+                      placeholder="Medical"
+                      className="w-full rounded-xl border border-slate-300 px-2.5 py-2"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Embassy Name</label>
+                  <input
+                    type="text"
+                    value={embassyName}
+                    onChange={(e) => setEmbassyName(e.target.value)}
+                    placeholder="Bangladesh High Commission"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Embassy Phone</label>
+                  <input
+                    type="text"
+                    value={embassyPhone}
+                    onChange={(e) => setEmbassyPhone(e.target.value)}
+                    placeholder="Emergency hotline"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Stale Location Threshold (seconds)
-                </label>
-                <input
-                  type="number"
-                  value={staleSec}
-                  onChange={(e) => setStaleSec(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
+                <label className="block font-bold text-slate-700 mb-1">Destination Tips &amp; Group Instructions</label>
+                <textarea
+                  rows={2}
+                  value={destTips}
+                  onChange={(e) => setDestTips(e.target.value)}
+                  placeholder="Meeting notes, local currency tips, weather, dress code..."
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2"
                 />
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  GPS Update Interval (seconds)
+
+              {/* Tracking & Privacy Settings Row */}
+              <div className="grid sm:grid-cols-2 md:grid-cols-5 gap-3 pt-2 border-t border-slate-100 items-end">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Stale Threshold (s)</label>
+                  <input
+                    type="number"
+                    value={staleSec}
+                    onChange={(e) => setStaleSec(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">GPS Interval (s)</label>
+                  <input
+                    type="number"
+                    value={intervalSec}
+                    onChange={(e) => setIntervalSec(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Separation Alert (m)</label>
+                  <input
+                    type="number"
+                    value={sepMeters}
+                    onChange={(e) => setSepMeters(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Retention (days)</label>
+                  <input
+                    type="number"
+                    value={retentionDays}
+                    onChange={(e) => setRetentionDays(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
+                  />
+                </div>
+                <label className="flex items-center gap-2 font-semibold text-slate-700 py-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editRequirePassport}
+                    onChange={(e) => setEditRequirePassport(e.target.checked)}
+                    className="rounded border-slate-300"
+                  />
+                  Require Passport
                 </label>
-                <input
-                  type="number"
-                  value={intervalSec}
-                  onChange={(e) => setIntervalSec(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
-                />
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Separation Warning Distance (meters)
-                </label>
-                <input
-                  type="number"
-                  value={sepMeters}
-                  onChange={(e) => setSepMeters(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Data Retention Policy (days)
-                </label>
-                <input
-                  type="number"
-                  value={retentionDays}
-                  onChange={(e) => setRetentionDays(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Organizer Fallback Phone
-                </label>
-                <input
-                  type="text"
-                  value={orgContact}
-                  onChange={(e) => setOrgContact(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-1.5"
-                />
-              </div>
+
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const parsedLat = hotelLat.trim() ? Number(hotelLat) : null;
+                  const parsedLng = hotelLng.trim() ? Number(hotelLng) : null;
                   handlePostAction(
                     {
-                      action: 'update_settings',
+                      action: 'update_trip',
+                      name: editName,
+                      destination: editDest,
+                      start_date: editStart,
+                      end_date: editEnd,
+                      max_tourists: editMaxPax,
+                      status: editStatus,
+                      require_passport: editRequirePassport,
+                      organizerName: orgName,
+                      organizerContact: orgContact,
                       staleThresholdSeconds: staleSec,
                       updateIntervalSeconds: intervalSec,
                       retentionDays,
                       separationThresholdMeters: sepMeters,
-                      organizerContact: orgContact
+                      essentials: {
+                        organizer_name: orgName,
+                        organizer_hotline: orgContact,
+                        hotel_name: hotelName,
+                        hotel_address: hotelAddress,
+                        hotel_phone: hotelPhone,
+                        hotel_lat: parsedLat !== null && Number.isFinite(parsedLat) ? parsedLat : null,
+                        hotel_lng: parsedLng !== null && Number.isFinite(parsedLng) ? parsedLng : null,
+                        airport_name: airportName,
+                        airport_terminal: airportTerminal,
+                        local_emergency_police: localPolice,
+                        local_emergency_medical: localMedical,
+                        embassy_name: embassyName,
+                        embassy_phone: embassyPhone,
+                        destination_tips: destTips
+                      }
                     },
-                    'Trip tracking & retention settings saved.'
-                  )
-                }
-                className="w-full bg-brand-600 text-white font-bold py-2.5 rounded-xl"
+                    'All trip details, helpline, and hotel info saved live!'
+                  );
+                }}
+                className="w-full sm:w-auto px-6 bg-brand-600 hover:bg-brand-700 text-white font-extrabold py-2.5 rounded-xl shadow transition"
               >
-                Save Trip Configuration
+                Save All Trip Changes
               </button>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-brand-600" />
-                Organizers, Guides &amp; Responders ({admins.length})
-              </h3>
-              <div className="space-y-2">
-                {admins.map((adm) => (
-                  <div
-                    key={adm.id}
-                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">{adm.admin_name}</div>
-                      <div className="text-slate-500">{adm.admin_email}</div>
+            <div className="grid md:grid-cols-2 gap-6">
+              {/* Tour Leaders & Operations Staff Manager */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <UserPlus className="w-4 h-4 text-brand-600" />
+                  Tour Leaders, Organizers &amp; Responders ({admins.length})
+                </h3>
+                <p className="text-slate-500">
+                  Add Tour Leaders or Assistant Leaders to give them access to manage this trip in Operations.
+                </p>
+                <div className="space-y-2">
+                  {admins.map((adm) => (
+                    <div
+                      key={adm.id}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">{adm.admin_name}</div>
+                        <div className="text-slate-500 truncate">{adm.admin_email}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 font-bold border border-brand-200">
+                          {adm.role.replace(/_/g, ' ')}
+                        </span>
+                        {admins.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handlePostAction(
+                                { action: 'remove_admin', adminId: adm.id },
+                                `Removed ${adm.admin_name} from trip staff.`
+                              )
+                            }
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200"
+                            title="Remove leader"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-brand-50 text-brand-700 font-bold border border-brand-200">
-                      {adm.role}
-                    </span>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!newAdminEmail) return;
+                    handlePostAction(
+                      {
+                        action: 'add_admin',
+                        email: newAdminEmail,
+                        name: newAdminName || newAdminEmail,
+                        role: newAdminRole
+                      },
+                      `Added ${newAdminName || newAdminEmail} as ${newAdminRole.replace(/_/g, ' ')}.`
+                    );
+                    setNewAdminEmail('');
+                    setNewAdminName('');
+                  }}
+                  className="space-y-2 pt-3 border-t border-slate-100"
+                >
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tour Leader Name"
+                      value={newAdminName}
+                      onChange={(e) => setNewAdminName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    />
+                    <input
+                      type="email"
+                      required
+                      placeholder="Tour Leader Email"
+                      value={newAdminEmail}
+                      onChange={(e) => setNewAdminEmail(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2"
+                    />
                   </div>
-                ))}
+                  <select
+                    value={newAdminRole}
+                    onChange={(e) => setNewAdminRole(e.target.value as AdminRole)}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"
+                  >
+                    <option value="tour_leader">Tour Leader</option>
+                    <option value="assistant_leader">Assistant Tour Leader</option>
+                    <option value="trip_organizer">Trip Organizer</option>
+                    <option value="tour_manager">Tour Manager / Guide</option>
+                    <option value="responder">Field Responder</option>
+                    <option value="super_admin">Super Admin</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="w-full bg-navy-900 hover:bg-navy-950 text-white font-extrabold py-2.5 rounded-xl transition"
+                  >
+                    + Add Tour Leader / Staff
+                  </button>
+                </form>
               </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newAdminEmail) return;
-                  handlePostAction(
-                    {
-                      action: 'add_admin',
-                      email: newAdminEmail,
-                      name: newAdminName || newAdminEmail,
-                      role: newAdminRole
-                    },
-                    `Assigned ${newAdminEmail} as ${newAdminRole}.`
-                  );
-                  setNewAdminEmail('');
-                  setNewAdminName('');
-                }}
-                className="space-y-2 pt-2 border-t border-slate-100"
-              >
-                <input
-                  type="text"
-                  placeholder="Staff Name"
-                  value={newAdminName}
-                  onChange={(e) => setNewAdminName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5"
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="Staff Email"
-                  value={newAdminEmail}
-                  onChange={(e) => setNewAdminEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5"
-                />
-                <select
-                  value={newAdminRole}
-                  onChange={(e) => setNewAdminRole(e.target.value as AdminRole)}
-                  className="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 bg-white"
-                >
-                  <option value="trip_organizer">Trip Organizer</option>
-                  <option value="tour_manager">Tour Manager / Guide</option>
-                  <option value="responder">Field Responder</option>
-                  <option value="super_admin">Super Admin</option>
-                </select>
-                <button
-                  type="submit"
-                  className="w-full bg-navy-900 text-white font-bold py-2 rounded-xl"
-                >
-                  Assign Staff Role
-                </button>
-              </form>
-            </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-slate-900">Security &amp; Activity Audit Trail</h3>
-              <div className="max-h-80 overflow-y-auto space-y-2">
-                {logs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] flex items-start justify-between gap-2"
-                  >
-                    <div>
-                      <span className="font-bold text-slate-900">{log.action}</span>
-                      <span className="text-slate-500"> by {log.actor_label}</span>
+              {/* Security & Activity Audit Trail */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+                <h3 className="text-sm font-extrabold text-slate-900">Security &amp; Activity Audit Trail</h3>
+                <div className="max-h-96 overflow-y-auto space-y-2">
+                  {logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] flex items-start justify-between gap-2"
+                    >
+                      <div>
+                        <span className="font-bold text-slate-900">{log.action}</span>
+                        <span className="text-slate-500"> by {log.actor_label}</span>
+                      </div>
+                      <span className="text-slate-400 shrink-0">
+                        {new Date(log.created_at).toLocaleTimeString()}
+                      </span>
                     </div>
-                    <span className="text-slate-400 shrink-0">
-                      {new Date(log.created_at).toLocaleTimeString()}
-                    </span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
           </div>

@@ -216,14 +216,19 @@ Deno.serve(async (req: Request) => {
           }))
       }));
 
+      const disabledCount = passengers.filter((p) => p.effective_status === 'disabled').length;
+      const outsideSafeZoneCount = passengers.filter((p) => p.outside_safe_zone).length;
       const stats = {
+        rosterTotal: (roster || []).length,
         rosterCount: (roster || []).length,
         registeredCount: (members || []).length,
         sharingCount: passengers.filter((p) => p.effective_status === 'sharing').length,
-        pausedCount: passengers.filter((p) => p.effective_status === 'disabled').length,
+        disabledCount,
+        pausedCount: disabledCount,
         offlineCount: passengers.filter((p) => p.effective_status === 'offline').length,
         unjoinedCount: passengers.filter((p) => p.effective_status === 'not_joined').length,
-        outsideSafeZoneCount: passengers.filter((p) => p.outside_safe_zone).length,
+        separatedCount: outsideSafeZoneCount,
+        outsideSafeZoneCount,
         activeAlertsCount: activeAlerts.length
       };
 
@@ -435,13 +440,30 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === 'update_alert_status') {
-        await sb.from('assistance_requests').update({
+        const { data: updatedAlert } = await sb.from('assistance_requests').update({
           status: body.status,
           assigned_responder: body.assignedResponder || undefined,
+          internal_notes: body.internalNotes || undefined,
           resolution_notes: body.resolutionNotes || undefined,
           ...(body.status === 'Acknowledged' ? { acknowledged_at: now, acknowledged_by: admin.name } : {}),
           ...(['Resolved', 'Closed'].includes(body.status) ? { resolved_at: now, resolved_by: admin.name } : {})
-        }).eq('id', body.alertId);
+        }).eq('id', body.alertId).select('*').maybeSingle();
+
+        if (updatedAlert) {
+          const isRes = ['Resolved', 'Closed', 'Cancelled'].includes(String(body.status));
+          const icon = isRes ? '✅' : '🟡';
+          const noteSuffix = body.resolutionNotes ? ` — ${String(body.resolutionNotes).trim()}` : '';
+          await sb.from('group_messages').insert({
+            trip_id: tripId,
+            sender_id: `sos-status:${updatedAlert.id}`,
+            sender_name: admin.name,
+            sender_code: 'SOS',
+            sender_role: 'system',
+            message: `${icon} SOS ${String(body.status).toUpperCase()}: ${updatedAlert.passenger_name} (${updatedAlert.tourist_code}) handled by ${admin.name}${noteSuffix}`,
+            message_type: 'announcement',
+            is_pinned: false
+          });
+        }
         return jsonResponse({ ok: true });
       }
 
@@ -510,6 +532,90 @@ Deno.serve(async (req: Request) => {
       if (action === 'remove_passenger') {
         await sb.from('trip_members').update({ session_revoked: true, sharing_enabled: false }).eq('id', body.memberId);
         await sb.from('latest_locations').update({ sharing_status: 'disabled' }).eq('member_id', body.memberId);
+        return jsonResponse({ ok: true });
+      }
+
+      if (action === 'update_trip' || action === 'update_settings') {
+        const { data: existingTrip } = await sb.from('trips').select('*').eq('id', tripId).maybeSingle();
+        if (!existingTrip) return jsonResponse({ error: 'Trip not found.' }, 404);
+
+        const patch: Record<string, unknown> = {};
+        if (typeof body.name === 'string' && body.name.trim()) patch.name = body.name.trim();
+        if (typeof body.destination === 'string' && body.destination.trim()) patch.destination = body.destination.trim();
+        if (typeof body.start_date === 'string' && body.start_date.trim()) patch.start_date = body.start_date.trim();
+        if (typeof body.end_date === 'string' && body.end_date.trim()) patch.end_date = body.end_date.trim();
+        if (typeof body.max_tourists === 'number' || typeof body.maxTourists === 'number') {
+          const rawMax = Number(body.max_tourists ?? body.maxTourists);
+          if (Number.isFinite(rawMax)) patch.max_tourists = Math.max(1, Math.min(MAX_PASSENGERS_PER_TRIP, rawMax));
+        }
+        if (typeof body.status === 'string' && ['upcoming', 'active', 'completed', 'cancelled', 'archived'].includes(body.status)) {
+          patch.status = body.status;
+        }
+        if (typeof body.organizerContact === 'string' || typeof body.organizer_contact === 'string') {
+          patch.organizer_contact = String(body.organizerContact ?? body.organizer_contact ?? '').trim();
+        }
+        if (body.staleThresholdSeconds !== undefined || body.stale_threshold_seconds !== undefined) {
+          const val = Number(body.staleThresholdSeconds ?? body.stale_threshold_seconds);
+          if (Number.isFinite(val) && val >= 30) patch.stale_threshold_seconds = val;
+        }
+        if (body.updateIntervalSeconds !== undefined || body.update_interval_seconds !== undefined) {
+          const val = Number(body.updateIntervalSeconds ?? body.update_interval_seconds);
+          if (Number.isFinite(val) && val >= 5) patch.update_interval_seconds = val;
+        }
+        if (body.retentionDays !== undefined || body.retention_days !== undefined) {
+          const val = Number(body.retentionDays ?? body.retention_days);
+          if (Number.isFinite(val) && val >= 1) patch.retention_days = val;
+        }
+        if (body.separationThresholdMeters !== undefined || body.separation_threshold_meters !== undefined) {
+          const val = Number(body.separationThresholdMeters ?? body.separation_threshold_meters);
+          if (Number.isFinite(val) && val >= 50) patch.separation_threshold_meters = val;
+        }
+        if (typeof body.require_passport === 'boolean' || typeof body.requirePassport === 'boolean') {
+          patch.require_passport = Boolean(body.require_passport ?? body.requirePassport);
+        }
+
+        const existingEss = (existingTrip.essentials && typeof existingTrip.essentials === 'object') ? existingTrip.essentials : {};
+        const incomingEss = (body.essentials && typeof body.essentials === 'object') ? body.essentials : {};
+        const mergedEss: Record<string, unknown> = { ...existingEss, ...incomingEss };
+        if (typeof patch.organizer_contact === 'string' && patch.organizer_contact) {
+          mergedEss.organizer_hotline = patch.organizer_contact;
+        }
+        if (typeof body.organizerName === 'string' || typeof body.organizer_name === 'string') {
+          mergedEss.organizer_name = String(body.organizerName ?? body.organizer_name ?? '').trim();
+        }
+        patch.essentials = mergedEss;
+
+        const { data: updatedTrip, error: updErr } = await sb.from('trips').update(patch).eq('id', tripId).select('*').single();
+        if (updErr) return jsonResponse({ error: updErr.message }, 500);
+        await appendAuditLog({ tripId, actorLabel: admin.email, action: 'TRIP_UPDATED', details: { fields: Object.keys(patch) } });
+        return jsonResponse({ ok: true, trip: updatedTrip });
+      }
+
+      if (action === 'add_admin') {
+        const email = String(body.email || '').trim().toLowerCase();
+        const name = String(body.name || email).trim();
+        const allowedRoles = ['super_admin', 'trip_organizer', 'tour_manager', 'responder', 'main_admin', 'tour_leader', 'assistant_leader'];
+        const role = allowedRoles.includes(String(body.role)) ? String(body.role) : 'tour_leader';
+        if (!email) return jsonResponse({ error: 'Tour leader email is required.' }, 400);
+
+        const { data: assigned, error: assignErr } = await sb
+          .from('organizer_assignments')
+          .upsert(
+            { trip_id: tripId, admin_email: email, admin_name: name, role },
+            { onConflict: 'trip_id,admin_email' }
+          )
+          .select('*')
+          .single();
+        if (assignErr) return jsonResponse({ error: assignErr.message }, 500);
+        await appendAuditLog({ tripId, actorLabel: admin.email, action: 'TOUR_LEADER_ASSIGNED', details: { email, name, role } });
+        return jsonResponse({ ok: true, admin: assigned });
+      }
+
+      if (action === 'remove_admin') {
+        const adminId = String(body.adminId || '').trim();
+        if (!adminId) return jsonResponse({ error: 'Missing adminId.' }, 400);
+        await sb.from('organizer_assignments').delete().eq('id', adminId).eq('trip_id', tripId);
+        await appendAuditLog({ tripId, actorLabel: admin.email, action: 'TOUR_LEADER_REMOVED', details: { adminId } });
         return jsonResponse({ ok: true });
       }
 

@@ -96,6 +96,7 @@ Deno.serve(async (req: Request) => {
           destination: trip.destination,
           start_date: trip.start_date,
           end_date: trip.end_date,
+          status: trip.status || 'active',
           organizer_contact: trip.organizer_contact,
           update_interval_seconds: trip.update_interval_seconds || 45,
           stale_threshold_seconds: staleSec,
@@ -186,12 +187,39 @@ Deno.serve(async (req: Request) => {
           accuracy: typeof body.accuracy === 'number' ? body.accuracy : null,
           status: 'New'
         }).select('*').single();
+        if (alert) {
+          const mapPart = (typeof alert.latitude === 'number' && typeof alert.longitude === 'number')
+            ? ` | Map: https://www.google.com/maps?q=${alert.latitude.toFixed(6)},${alert.longitude.toFixed(6)}`
+            : '';
+          await sb.from('group_messages').insert({
+            trip_id: tripId,
+            sender_id: `sos-alert:${alert.id}`,
+            sender_name: me.display_name,
+            sender_code: me.tourist_code,
+            sender_role: 'system',
+            message: `🚨 SOS ALERT (${alert.category}): ${me.display_name} (${me.tourist_code}) — ${alert.description || 'Needs immediate help'}${mapPart}`,
+            message_type: 'announcement',
+            is_pinned: true,
+            latitude: alert.latitude,
+            longitude: alert.longitude
+          });
+        }
         await appendAuditLog({ tripId, actorLabel: `${me.display_name} (${me.tourist_code})`, action: 'SOS_REQUEST_CREATED' });
         return jsonResponse({ alert, acknowledged: true });
       }
 
       if (action === 'close_sos') {
         await sb.from('assistance_requests').update({ status: 'Closed', resolved_at: now, resolved_by: me.display_name }).eq('id', body.alertId).eq('member_id', me.id);
+        await sb.from('group_messages').insert({
+          trip_id: tripId,
+          sender_id: `sos-closed:${body.alertId || me.id}`,
+          sender_name: me.display_name,
+          sender_code: me.tourist_code,
+          sender_role: 'system',
+          message: `✅ SOS RESOLVED: ${me.display_name} (${me.tourist_code}) marked themselves safe.`,
+          message_type: 'announcement',
+          is_pinned: false
+        });
         await appendAuditLog({ tripId, actorLabel: `${me.display_name} (${me.tourist_code})`, action: 'SOS_CLOSED_BY_TOURIST' });
         return jsonResponse({ ok: true });
       }

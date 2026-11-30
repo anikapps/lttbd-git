@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   applicationName: 'LTT BD',
   manifest: `${BASE_PATH}/manifest.json`,
   icons: {
-    icon: `${BASE_PATH}/icons/icon-512.svg`,
-    apple: `${BASE_PATH}/icons/icon-192.svg`
+    icon: `${BASE_PATH}/icons/icon-512.png`,
+    apple: `${BASE_PATH}/icons/icon-192.png`
   },
   keywords: ['group travel', 'tour management', 'live location sharing', 'travel coordination'],
   appleWebApp: {

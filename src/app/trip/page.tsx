@@ -15,7 +15,11 @@ import {
   Building2,
   MessageSquare,
   ClipboardCheck,
-  ShieldAlert
+  ShieldAlert,
+  Phone,
+  CarTaxiFront,
+  Share2,
+  X
 } from 'lucide-react';
 import GroupMap, { MapMarkerPerson } from '@/components/GroupMap';
 import MinimalNav from '@/components/MinimalNav';
@@ -82,6 +86,7 @@ export default function TouristHomeMapPage() {
 
   // SOS Modal
   const [confirmSosModal, setConfirmSosModal] = useState(false);
+  const [taxiCardOpen, setTaxiCardOpen] = useState(false);
   const [sosCategory, setSosCategory] = useState<AssistanceCategory>('Lost / separated from group');
   const [sosDescription, setSosDescription] = useState('');
   const [sendingHelp, setSendingHelp] = useState(false);
@@ -302,6 +307,8 @@ export default function TouristHomeMapPage() {
         touristLabel={me ? `${me.display_name} (${me.tourist_code}) • ${me.subgroup_name}` : trip.destination}
         chatCount={groupMessages.length}
         hasActiveSos={Boolean(activeAlert)}
+        organizerContact={trip.organizer_contact || trip.essentials?.organizer_hotline}
+        organizerName={trip.essentials?.organizer_name || 'Tour Organizer'}
         sharingEnabled={sharingEnabled}
         sharingStatus={me?.effective_status}
         onToggleSharing={handleToggleSharing}
@@ -332,7 +339,26 @@ export default function TouristHomeMapPage() {
             </div>
           )}
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setTaxiCardOpen(true)}
+              className="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-amber-300 transition"
+            >
+              <CarTaxiFront className="w-4 h-4 text-amber-700" />
+              Show to Taxi
+            </button>
+            {(trip.organizer_contact || trip.essentials?.organizer_hotline) && myLat !== null && myLng !== null && (
+              <a
+                href={`https://wa.me/${(trip.organizer_contact || trip.essentials?.organizer_hotline || '').replace(/[^\d]/g, '')}?text=${encodeURIComponent(`Hi! This is ${me?.display_name || 'a traveller'} (${me?.tourist_code || ''}) on ${trip.name}. Here is my live location: https://www.google.com/maps?q=${myLat.toFixed(6)},${myLng.toFixed(6)}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-emerald-200 transition"
+              >
+                <Share2 className="w-4 h-4 text-emerald-600" />
+                Share Pin
+              </a>
+            )}
             <Link
               href={`/trip/essentials?id=${encodeURIComponent(tripId)}`}
               className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5"
@@ -532,6 +558,90 @@ export default function TouristHomeMapPage() {
               >
                 {sendingHelp ? 'Opening SOS Chat...' : 'SEND SOS & CHAT'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Show to Taxi Driver — High-Contrast Emergency Hotel & Helpline Card */}
+      {taxiCardOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-amber-400 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 px-3 py-1 text-xs font-extrabold uppercase">
+                <CarTaxiFront className="w-4 h-4" /> Show to Taxi / Helper
+              </span>
+              <button
+                type="button"
+                onClick={() => setTaxiCardOpen(false)}
+                className="p-1.5 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                Please Take Me To This Hotel
+              </div>
+              <div className="text-xl font-black leading-tight">
+                {trip.essentials?.hotel_name || trip.destination || 'Group Hotel'}
+              </div>
+              <div className="text-sm text-slate-200 leading-relaxed">
+                {trip.essentials?.hotel_address || 'Address not set yet — please call Tour Organizer below.'}
+              </div>
+              {trip.essentials?.hotel_phone && (
+                <a
+                  href={`tel:${trip.essentials.hotel_phone.replace(/[^+\d]/g, '')}`}
+                  className="inline-flex items-center gap-1.5 mt-2 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-bold text-white"
+                >
+                  <Phone className="w-3.5 h-3.5 text-amber-300" /> Hotel Phone: {trip.essentials.hotel_phone}
+                </a>
+              )}
+            </div>
+
+            {(trip.organizer_contact || trip.essentials?.organizer_hotline) && (
+              <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase text-emerald-800">
+                    Tour Organizer Helpline
+                  </div>
+                  <div className="text-base font-black text-slate-900">
+                    {trip.essentials?.organizer_name || 'Tour Leader'}
+                  </div>
+                  <div className="text-sm font-bold text-emerald-700">
+                    {trip.organizer_contact || trip.essentials?.organizer_hotline}
+                  </div>
+                </div>
+                <a
+                  href={`tel:${(trip.organizer_contact || trip.essentials?.organizer_hotline || '').replace(/[^+\d]/g, '')}`}
+                  className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-3 shadow flex items-center gap-1.5 shrink-0"
+                >
+                  <Phone className="w-4 h-4" /> CALL
+                </a>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setTaxiCardOpen(false)}
+                className="py-3 rounded-xl border border-slate-300 text-xs font-extrabold text-slate-700"
+              >
+                Close
+              </button>
+              <a
+                href={
+                  typeof trip.essentials?.hotel_lat === 'number' && typeof trip.essentials?.hotel_lng === 'number'
+                    ? `https://www.google.com/maps/dir/?api=1&destination=${trip.essentials.hotel_lat},${trip.essentials.hotel_lng}&travelmode=driving`
+                    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${trip.essentials?.hotel_name || ''} ${trip.essentials?.hotel_address || trip.destination}`)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow"
+              >
+                <Navigation className="w-4 h-4" /> Hotel on Maps
+              </a>
             </div>
           </div>
         </div>

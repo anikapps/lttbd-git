@@ -61,6 +61,7 @@ export interface TripEssentialHub {
   airport_terminal: string;
   airport_lat?: number | null;
   airport_lng?: number | null;
+  organizer_name?: string;
   organizer_hotline: string;
   local_emergency_police: string;
   local_emergency_medical: string;

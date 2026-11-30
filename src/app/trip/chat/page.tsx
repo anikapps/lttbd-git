@@ -17,6 +17,7 @@ export default function GuestChatAndSosPage() {
   const [tab, setTab] = useState<'sos' | 'group'>('group');
   const [tripName, setTripName] = useState('Group Chat');
   const [organizerContact, setOrganizerContact] = useState('');
+  const [organizerName, setOrganizerName] = useState('');
   const [me, setMe] = useState<{ id: string; tourist_code: string; display_name: string } | null>(null);
   const [peerCount, setPeerCount] = useState(0);
   const [groupMessages, setGroupMessages] = useState<GroupChatMessage[]>([]);
@@ -37,7 +38,8 @@ export default function GuestChatAndSosPage() {
     if (!res.ok) return;
     const data = await res.json();
     setTripName(data.trip?.name || 'Group Chat');
-    setOrganizerContact(data.trip?.organizer_contact || '');
+    setOrganizerContact(data.trip?.organizer_contact || data.trip?.essentials?.organizer_hotline || '');
+    setOrganizerName(data.trip?.essentials?.organizer_name || 'Tour Organizer');
     setMe(data.me);
     setPeerCount((data.peers || []).length);
     setGroupMessages(data.groupMessages || []);
@@ -146,6 +148,8 @@ export default function GuestChatAndSosPage() {
         userName={me ? `${me.display_name} (${me.tourist_code})` : ''}
         chatCount={groupMessages.length}
         hasActiveSos={activeSosCount > 0}
+        organizerContact={organizerContact}
+        organizerName={organizerName}
       />
 
       <main className="max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4 flex-1">

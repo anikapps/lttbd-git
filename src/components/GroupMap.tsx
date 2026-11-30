@@ -94,9 +94,11 @@ export function GroupMap({
   const [sideSearch, setSideSearch] = useState('');
   const [selectedPerson, setSelectedPerson] = useState<MapMarkerPerson | null>(null);
 
+  const envStreetTile = (process.env.NEXT_PUBLIC_MAP_TILE_URL || '').trim();
   const streetTileUrl =
-    process.env.NEXT_PUBLIC_MAP_TILE_URL ||
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+    envStreetTile && !envStreetTile.includes('World_Street_Map')
+      ? envStreetTile
+      : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const satelliteTileUrl =
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -136,7 +138,7 @@ export function GroupMap({
       });
 
       const baseTile = L.tileLayer(streetTileUrl, {
-        attribution: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || 'Tiles &copy; Esri',
+        attribution: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || '&copy; OpenStreetMap contributors',
         maxZoom: 19
       }).addTo(map);
 
