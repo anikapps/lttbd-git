@@ -183,6 +183,8 @@ export default function AdminTripConsolePage() {
   const prevOpenSosIdsRef = React.useRef<Set<string>>(new Set());
 
   const [confirmEndTrip, setConfirmEndTrip] = useState(false);
+  const [savingTrip, setSavingTrip] = useState(false);
+  const [tripSaveNote, setTripSaveNote] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const playSosChime = useCallback(() => {
     try {
@@ -2637,51 +2639,100 @@ export default function AdminTripConsolePage() {
                 </label>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const parsedLat = hotelLat.trim() ? Number(hotelLat) : null;
-                  const parsedLng = hotelLng.trim() ? Number(hotelLng) : null;
-                  handlePostAction(
-                    {
-                      action: 'update_trip',
-                      name: editName,
-                      destination: editDest,
-                      start_date: editStart,
-                      end_date: editEnd,
-                      max_tourists: editMaxPax,
-                      status: editStatus,
-                      require_passport: editRequirePassport,
-                      organizerName: orgName,
-                      organizerContact: orgContact,
-                      staleThresholdSeconds: staleSec,
-                      updateIntervalSeconds: intervalSec,
-                      retentionDays,
-                      separationThresholdMeters: sepMeters,
-                      essentials: {
-                        organizer_name: orgName,
-                        organizer_hotline: orgContact,
-                        hotel_name: hotelName,
-                        hotel_address: hotelAddress,
-                        hotel_phone: hotelPhone,
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={savingTrip}
+                  onClick={async () => {
+                    if (!tripId) return;
+                    setSavingTrip(true);
+                    setTripSaveNote(null);
+                    try {
+                      const parsedLat = hotelLat.trim() ? Number(hotelLat) : null;
+                      const parsedLng = hotelLng.trim() ? Number(hotelLng) : null;
+                      const essentialsPayload = {
+                        organizer_name: orgName.trim(),
+                        organizer_hotline: orgContact.trim(),
+                        hotel_name: hotelName.trim(),
+                        hotel_address: hotelAddress.trim(),
+                        hotel_phone: hotelPhone.trim(),
                         hotel_lat: parsedLat !== null && Number.isFinite(parsedLat) ? parsedLat : null,
                         hotel_lng: parsedLng !== null && Number.isFinite(parsedLng) ? parsedLng : null,
-                        airport_name: airportName,
-                        airport_terminal: airportTerminal,
-                        local_emergency_police: localPolice,
-                        local_emergency_medical: localMedical,
-                        embassy_name: embassyName,
-                        embassy_phone: embassyPhone,
-                        destination_tips: destTips
+                        airport_name: airportName.trim(),
+                        airport_terminal: airportTerminal.trim(),
+                        local_emergency_police: localPolice.trim(),
+                        local_emergency_medical: localMedical.trim(),
+                        embassy_name: embassyName.trim(),
+                        embassy_phone: embassyPhone.trim(),
+                        destination_tips: destTips.trim()
+                      };
+                      const res = await apiFetch(`/api/admin/trips/${tripId}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'update_trip',
+                          name: editName,
+                          destination: editDest,
+                          start_date: editStart,
+                          end_date: editEnd,
+                          max_tourists: editMaxPax,
+                          status: editStatus,
+                          require_passport: editRequirePassport,
+                          organizerName: orgName,
+                          organizerContact: orgContact,
+                          staleThresholdSeconds: staleSec,
+                          updateIntervalSeconds: intervalSec,
+                          retentionDays,
+                          separationThresholdMeters: sepMeters,
+                          essentials: essentialsPayload
+                        })
+                      });
+                      const data = await res.json().catch(() => ({}));
+                      if (res.ok) {
+                        setTripSaveNote({ type: 'success', text: '✅ All trip details, Top Helpline & hotel info saved live!' });
+                        setFeedback({ type: 'success', text: 'All trip details, helpline, and hotel info saved live!' });
+                        await loadDetail();
+                      } else if (String(data.error || '').includes('Unsupported action')) {
+                        // Fallback if admin-trips Edge Function has not been redeployed yet
+                        const fbRes = await apiFetch(`/api/admin/trips/${tripId}`, {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ action: 'update_essentials', essentials: essentialsPayload })
+                        });
+                        if (fbRes.ok) {
+                          setTripSaveNote({
+                            type: 'success',
+                            text: '✅ Helpline, Organizer & Hotel saved! (Run deploy-supabase-functions.bat to also enable editing dates/status/leaders.)'
+                          });
+                          await loadDetail();
+                        } else {
+                          setTripSaveNote({ type: 'error', text: data.error || 'Failed to save changes.' });
+                        }
+                      } else {
+                        setTripSaveNote({ type: 'error', text: data.error || 'Could not save changes.' });
                       }
-                    },
-                    'All trip details, helpline, and hotel info saved live!'
-                  );
-                }}
-                className="w-full sm:w-auto px-6 bg-brand-600 hover:bg-brand-700 text-white font-extrabold py-2.5 rounded-xl shadow transition"
-              >
-                Save All Trip Changes
-              </button>
+                    } catch {
+                      setTripSaveNote({ type: 'error', text: 'Network error while saving trip changes.' });
+                    } finally {
+                      setSavingTrip(false);
+                    }
+                  }}
+                  className="w-full sm:w-auto px-6 bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-extrabold py-2.5 rounded-xl shadow transition"
+                >
+                  {savingTrip ? 'Saving Changes...' : 'Save All Trip Changes'}
+                </button>
+                {tripSaveNote && (
+                  <span
+                    className={`text-xs font-bold px-3 py-2 rounded-xl border ${
+                      tripSaveNote.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {tripSaveNote.text}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">

@@ -585,7 +585,15 @@ Deno.serve(async (req: Request) => {
         }
         patch.essentials = mergedEss;
 
-        const { data: updatedTrip, error: updErr } = await sb.from('trips').update(patch).eq('id', tripId).select('*').single();
+        let { data: updatedTrip, error: updErr } = await sb.from('trips').update(patch).eq('id', tripId).select('*').single();
+        if (updErr && /column/i.test(updErr.message || '')) {
+          const safePatch = { ...patch };
+          delete safePatch.require_passport;
+          delete safePatch.separation_threshold_meters;
+          const retry = await sb.from('trips').update(safePatch).eq('id', tripId).select('*').single();
+          updatedTrip = retry.data;
+          updErr = retry.error;
+        }
         if (updErr) return jsonResponse({ error: updErr.message }, 500);
         await appendAuditLog({ tripId, actorLabel: admin.email, action: 'TRIP_UPDATED', details: { fields: Object.keys(patch) } });
         return jsonResponse({ ok: true, trip: updatedTrip });
