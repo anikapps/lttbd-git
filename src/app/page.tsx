@@ -8,11 +8,20 @@ import {
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
+  Building2,
+  CarTaxiFront,
   CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Globe2,
   LockKeyhole,
   MapPin,
+  MessageCircle,
   Navigation,
+  QrCode,
+  Radio,
   ShieldCheck,
+  Sparkles,
   Users
 } from 'lucide-react';
 import MinimalNav from '@/components/MinimalNav';
@@ -23,34 +32,62 @@ const JOIN_PATH = '/join';
 const features = [
   {
     icon: MapPin,
-    title: 'One shared live map',
-    description: 'See the group at a glance, find meeting points, and open directions without switching between multiple tools.',
+    title: 'Always-on live group radar',
+    description: 'Every verified traveller sees the tour leader, coach meeting points, and fellow group members on one live map—no lost companions.',
     tone: 'blue'
   },
   {
-    icon: ShieldCheck,
-    title: 'Help is always close',
-    description: 'Travellers can raise a help request in seconds. The operations team gets the context it needs to respond.',
+    icon: CarTaxiFront,
+    title: 'Multilingual Show-to-Taxi & Wallet',
+    description: 'One-tap fullscreen hotel cards in the local language, offline flight & hotel details, and a built-in BDT currency helper.',
     tone: 'coral'
   },
   {
-    icon: Users,
-    title: 'A smoother group experience',
-    description: 'Manage passenger lists, coach groups, headcounts, announcements, and trip information from one place.',
+    icon: ClipboardCheck,
+    title: '30-second digital roll calls',
+    description: 'Run instant coach headcounts, manage passenger rosters up to 200 pax, broadcast announcements, and track arrivals in real time.',
     tone: 'violet'
   },
   {
-    icon: LockKeyhole,
-    title: 'Privacy by design',
-    description: 'Roster details stay protected. Location sharing is consent-based and travellers can pause it whenever they need.',
+    icon: ShieldCheck,
+    title: 'Instant SOS & direct leader chat',
+    description: 'Raise a help alert with exact GPS coordinates in seconds, or message the group and tour leader with one-tap quick replies.',
     tone: 'green'
   }
 ];
 
 const steps = [
-  { number: '01', title: 'Create the trip', text: 'Set up the tour, invite your team, and import the passenger roster.' },
-  { number: '02', title: 'Share one invite', text: 'Send a secure link or QR code. Travellers verify against the approved roster.' },
-  { number: '03', title: 'Travel in sync', text: 'Coordinate the group, share updates, and respond when someone needs help.' }
+  {
+    number: '01',
+    title: 'Create your tour & upload roster',
+    text: 'Import your Excel or CSV passenger list in seconds, add hotel/flight essentials, and assign tour leaders.'
+  },
+  {
+    number: '02',
+    title: 'Share one QR poster or WhatsApp link',
+    text: 'No App Store download needed. Only passengers whose name and phone or passport match your roster can enter.'
+  },
+  {
+    number: '03',
+    title: 'Travel together in total sync',
+    text: 'Keep everyone connected on the live map, run fast bus roll calls, and respond instantly if anyone needs help.'
+  }
+];
+
+const touristBenefits = [
+  'Zero app download — opens straight from WhatsApp or QR',
+  'Always see your tour leader, group, and next bus stop',
+  'One-tap Show-to-Taxi card in Malay, Thai, Arabic & Bangla',
+  'Offline Trip Essentials with hotel, flights & BDT converter',
+  'Switch between English and বাংলা anytime'
+];
+
+const agencyBenefits = [
+  'Replace chaotic 100-person WhatsApp groups with one calm hub',
+  'Cut coach boarding delays from 15 minutes to 30 seconds',
+  'Closed roster-verified access — zero outsiders allowed',
+  'Live Operations Dashboard across all active departures',
+  'Export safe CSVs, QR welcome posters, and executive BI reports'
 ];
 
 export default function HomePage() {
@@ -74,6 +111,7 @@ export default function HomePage() {
     <main className="ltt-home">
       <MinimalNav tripName="LTT BD" touristLabel="Group travel, in sync" />
 
+      {/* World-class Hero */}
       <section className="ltt-hero">
         <div className="ltt-hero-glow ltt-hero-glow-one" />
         <div className="ltt-hero-glow ltt-hero-glow-two" />
@@ -81,44 +119,47 @@ export default function HomePage() {
           <div className="ltt-hero-copy">
             <div className="ltt-eyebrow ltt-eyebrow-light">
               <span className="ltt-eyebrow-dot" />
-              GROUP TRAVEL, MADE EASIER
+              THE OPERATING SYSTEM FOR GROUP TOURS
             </div>
-            <h1>Every traveller accounted for. <span>Every moment in sync.</span></h1>
+            <h1>
+              Every traveller connected. <span>Every departure in sync.</span>
+            </h1>
             <p className="ltt-hero-lede">
-              One calm, connected space for tour leaders and travellers to stay informed, find each other, and enjoy the journey.
+              The zero-download live companion for tour agencies and travellers—bringing your group map, coach roll calls, hotel taxi cards, and instant leader support into one calm space.
             </p>
             <div className="ltt-hero-actions">
               <Link href={JOIN_PATH} className="ltt-button ltt-button-primary">
                 Join your trip <ArrowRight size={17} />
               </Link>
               <Link href="/admin" className="ltt-button ltt-button-ghost">
-                Open operations portal <ArrowUpRight size={17} />
+                Operations portal <ArrowUpRight size={17} />
               </Link>
             </div>
             <div className="ltt-hero-proof">
-              <span><CheckCircle2 size={15} /> Simple for every traveller</span>
-              <span><LockKeyhole size={15} /> Privacy-conscious by design</span>
+              <span><CheckCircle2 size={15} /> Roster-verified group access</span>
+              <span><Globe2 size={15} /> English &amp; বাংলা ready</span>
+              <span><QrCode size={15} /> Zero app-store download</span>
             </div>
           </div>
 
           <div className="ltt-preview-wrap" aria-label="Illustrative preview of the LTT BD group dashboard">
             <div className="ltt-preview-topline">
               <BrandIdentity variant="light" compact tagline="" className="ltt-preview-brand" />
-              <span className="ltt-preview-label">PRODUCT PREVIEW</span>
+              <span className="ltt-preview-label">LIVE TOUR COMPANION</span>
             </div>
             <div className="ltt-preview-card">
               <div className="ltt-preview-heading">
                 <div>
-                  <span className="ltt-preview-overline">YOUR GROUP AT A GLANCE</span>
-                  <h2>Malaysia discovery tour</h2>
-                  <p>Kuala Lumpur · Group overview</p>
+                  <span className="ltt-preview-overline">ROSTER-LOCKED GROUP VIEW</span>
+                  <h2>Malaysia Discovery Tour</h2>
+                  <p>Kuala Lumpur · Coach A &amp; Coach B</p>
                 </div>
-                <span className="ltt-preview-status"><span /> Sample view</span>
+                <span className="ltt-preview-status is-live"><span /> Live sync</span>
               </div>
               <div className="ltt-preview-stats">
-                <div><strong>28</strong><span>Travellers</span></div>
-                <div><strong>24</strong><span>Sharing</span></div>
-                <div><strong>2</strong><span>Groups</span></div>
+                <div><strong>42</strong><span>Verified Pax</span></div>
+                <div><strong>39</strong><span>On Live Map</span></div>
+                <div><strong>18m</strong><span>Next Bus</span></div>
               </div>
               <div className="ltt-map-preview">
                 <div className="ltt-map-grid" />
@@ -132,39 +173,57 @@ export default function HomePage() {
                 <div className="ltt-map-water" />
                 <div className="ltt-map-pin ltt-map-pin-a"><span>R</span></div>
                 <div className="ltt-map-pin ltt-map-pin-b"><span>N</span></div>
-                <div className="ltt-map-pin ltt-map-pin-c"><span>A</span></div>
+                <div className="ltt-map-pin ltt-map-pin-c"><span>TL</span></div>
                 <div className="ltt-map-meeting"><MapPin size={15} /></div>
-                <div className="ltt-map-caption"><span className="ltt-map-caption-dot" /> Group map preview</div>
+                <div className="ltt-map-caption"><span className="ltt-map-caption-dot is-live" /> Petronas Lobby · Meeting Point</div>
               </div>
               <div className="ltt-preview-bottom">
                 <div className="ltt-preview-people">
                   <span className="ltt-avatar ltt-avatar-blue">R</span>
                   <span className="ltt-avatar ltt-avatar-teal">N</span>
                   <span className="ltt-avatar ltt-avatar-purple">A</span>
-                  <span className="ltt-avatar ltt-avatar-more">+25</span>
+                  <span className="ltt-avatar ltt-avatar-more">+39</span>
                 </div>
-                <div className="ltt-preview-bottom-copy"><strong>Everyone in one place</strong><span>Map, updates, and trip support</span></div>
-                <div className="ltt-preview-arrow"><ArrowUpRight size={18} /></div>
+                <div className="ltt-preview-bottom-copy">
+                  <strong>Everyone accounted for</strong>
+                  <span>Live radar · Taxi card · Offline hotel info</span>
+                </div>
+                <Link href={JOIN_PATH} className="ltt-preview-arrow" aria-label="Try joining a trip">
+                  <ArrowUpRight size={18} />
+                </Link>
               </div>
             </div>
-            <div className="ltt-preview-note"><BadgeCheck size={14} /> Example interface · not live passenger data</div>
+            <div className="ltt-preview-note"><BadgeCheck size={14} /> Sample tour preview · Ready for 200+ pax groups</div>
           </div>
         </div>
-        <div className="ltt-hero-bottomline"><span>BUILT FOR THE JOURNEY</span><span>Clear coordination. More confident travel.</span></div>
-      </section>
-
-      <section className="ltt-intro-strip">
-        <div className="ltt-content-width ltt-intro-inner">
-          <div><span className="ltt-kicker">ONE CONNECTED EXPERIENCE</span><h2>Less chasing updates.<br className="hidden sm:block" /> More time enjoying the trip.</h2></div>
-          <p>From the first invitation to the final headcount, LTT BD brings the essentials of group travel coordination into one easy-to-use experience.</p>
+        <div className="ltt-hero-bottomline">
+          <span>BUILT FOR REAL GROUP TRAVEL</span>
+          <span>Leisure Tours · Corporate MICE · Umrah &amp; Family Groups</span>
         </div>
       </section>
 
+      {/* Value Intro Strip */}
+      <section className="ltt-intro-strip">
+        <div className="ltt-content-width ltt-intro-inner">
+          <div>
+            <span className="ltt-kicker">WHY AGENCIES &amp; TRAVELLERS SWITCH</span>
+            <h2>Goodbye chaotic WhatsApp groups.<br className="hidden sm:block" /> Hello effortless group travel.</h2>
+          </div>
+          <p>
+            No more buried hotel addresses, endless “where is the bus?” phone calls, or 15-minute paper headcounts. LTT BD keeps your entire verified tour group connected from airport check-in to return flight.
+          </p>
+        </div>
+      </section>
+
+      {/* Core 4 Features */}
       <section id="features" className="ltt-features-section">
         <div className="ltt-content-width">
           <div className="ltt-section-heading">
-            <div><span className="ltt-kicker">THE RIGHT TOOLS, TOGETHER</span><h2>Everything the group needs.<br /><span>Nothing in the way.</span></h2></div>
-            <p>Designed to feel intuitive for a first-time traveller and capable enough for a busy operations desk.</p>
+            <div>
+              <span className="ltt-kicker">EVERYTHING IN ONE CALM APP</span>
+              <h2>Built for travellers on foot.<br /><span>Engineered for tour leaders.</span></h2>
+            </div>
+            <p>Intuitive enough for first-time international flyers and parents—powerful enough to run a 200-passenger multi-coach departure.</p>
           </div>
           <div className="ltt-feature-grid">
             {features.map((feature) => {
@@ -182,13 +241,49 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Dual Audience Value Section: For Tourists vs For Travel Companies */}
+      <section className="ltt-dual-section">
+        <div className="ltt-content-width">
+          <div className="ltt-dual-grid">
+            <div className="ltt-dual-card is-tourist">
+              <div className="ltt-dual-badge"><Sparkles size={14} /> FOR TRAVELLERS &amp; FAMILIES</div>
+              <h3>Total peace of mind in any city</h3>
+              <p>Stay connected with your group, find your bus or hotel in one tap, and travel confidently—even when roaming internet slows down.</p>
+              <ul className="ltt-dual-list">
+                {touristBenefits.map((item) => (
+                  <li key={item}><CheckCircle2 size={16} /> <span>{item}</span></li>
+                ))}
+              </ul>
+              <Link href={JOIN_PATH} className="ltt-dual-cta">
+                Join your trip <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="ltt-dual-card is-agency">
+              <div className="ltt-dual-badge is-emerald"><Building2 size={14} /> FOR TRAVEL COMPANIES &amp; LEADERS</div>
+              <h3>Five-star operations on every tour</h3>
+              <p>Elevate your agency’s professionalism, cut guide stress, and manage rosters, live radar, SOS, and roll calls from one command desk.</p>
+              <ul className="ltt-dual-list">
+                {agencyBenefits.map((item) => (
+                  <li key={item}><CheckCircle2 size={16} /> <span>{item}</span></li>
+                ))}
+              </ul>
+              <Link href="/admin" className="ltt-dual-cta is-dark">
+                Operations portal <ArrowUpRight size={15} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works */}
       <section className="ltt-how-section">
         <div className="ltt-content-width ltt-how-layout">
           <div className="ltt-how-copy">
-            <span className="ltt-kicker ltt-kicker-light">A SIMPLE FLOW</span>
-            <h2>Ready before take-off.<br /><span>Connected all the way.</span></h2>
-            <p>Set up once. Invite everyone. Keep the whole group moving together with a shared view of the journey.</p>
-            <Link href="/admin" className="ltt-text-link">Explore the operations portal <ArrowUpRight size={17} /></Link>
+            <span className="ltt-kicker ltt-kicker-light">READY IN 3 MINUTES</span>
+            <h2>Set up before take-off.<br /><span>Stay in sync all trip long.</span></h2>
+            <p>Upload your Excel roster once, share one QR code or invite link on WhatsApp, and watch every passenger join effortlessly.</p>
+            <Link href="/admin" className="ltt-text-link">Operations portal <ArrowUpRight size={17} /></Link>
           </div>
           <div className="ltt-step-list">
             {steps.map((step) => (
@@ -202,27 +297,57 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Closed Roster-Verified Trust Section */}
       <section className="ltt-trust-section">
         <div className="ltt-content-width ltt-trust-card">
           <div className="ltt-trust-icon"><LockKeyhole size={23} /></div>
-          <div className="ltt-trust-copy"><span className="ltt-kicker">TRUST IS PART OF THE EXPERIENCE</span><h2>Helpful when you need it.<br /><span>Respectful of your privacy.</span></h2><p>Travellers verify using the details already held by the organiser. Personal roster identifiers are not shown to other travellers. GPS sharing requires consent and can be paused at any time.</p></div>
-          <div className="ltt-trust-points"><div><CheckCircle2 size={17} /> Roster details stay protected</div><div><CheckCircle2 size={17} /> Location sharing is optional</div><div><CheckCircle2 size={17} /> Trip data can be purged after use</div></div>
+          <div className="ltt-trust-copy">
+            <span className="ltt-kicker">ROSTER-LOCKED GROUP SAFETY</span>
+            <h2>Only your verified group.<br /><span>Always in touch together.</span></h2>
+            <p>
+              Every tour is a closed, private space. Travellers verify using their name plus mobile or passport number already on the agency roster—so outsiders can never enter, while your entire travelling group stays reassured and connected.
+            </p>
+          </div>
+          <div className="ltt-trust-points">
+            <div><CheckCircle2 size={17} /> Strict roster verification (no outsiders)</div>
+            <div><CheckCircle2 size={17} /> Always-connected group &amp; leader radar</div>
+            <div><CheckCircle2 size={17} /> Clean one-click archive after tour ends</div>
+          </div>
         </div>
       </section>
 
+      {/* Final CTA */}
       <section className="ltt-final-cta">
         <div className="ltt-content-width ltt-final-cta-inner">
-          <div><span className="ltt-kicker ltt-kicker-light">YOUR JOURNEY, WELL CONNECTED</span><h2>Bring the whole group<br />a little closer.</h2><p>Join with your trip invitation or head to the operations portal to manage a tour.</p></div>
-          <div className="ltt-final-cta-actions"><Link href={JOIN_PATH} className="ltt-button ltt-button-white">Join a trip <ArrowRight size={17} /></Link><Link href="/admin" className="ltt-button ltt-button-outline">Admin sign in <ArrowUpRight size={17} /></Link></div>
+          <div>
+            <span className="ltt-kicker ltt-kicker-light">MAKE YOUR NEXT DEPARTURE UNFORGETTABLE</span>
+            <h2>Bring your entire tour group<br />into one live space.</h2>
+            <p>Join with your trip invite or sign in to the Operations portal to launch a new departure.</p>
+          </div>
+          <div className="ltt-final-cta-actions">
+            <Link href={JOIN_PATH} className="ltt-button ltt-button-white">
+              Join your trip <ArrowRight size={17} />
+            </Link>
+            <Link href="/admin" className="ltt-button ltt-button-outline">
+              Operations portal <ArrowUpRight size={17} />
+            </Link>
+          </div>
           <div className="ltt-cta-decoration"><Navigation size={150} strokeWidth={0.7} /></div>
         </div>
       </section>
 
+      {/* Footer */}
       <footer className="ltt-footer">
         <div className="ltt-content-width ltt-footer-inner">
-          <Link href="/" className="ltt-footer-brand" aria-label="LTT BD home"><BrandIdentity tagline="" compact /></Link>
-          <p>Thoughtful tools for better group journeys.</p>
-          <div className="ltt-footer-links"><Link href={JOIN_PATH}>Join a trip</Link><Link href="/admin">Operations portal</Link></div>
+          <Link href="/" className="ltt-footer-brand" aria-label="LTT BD home">
+            <BrandIdentity variant="light" tagline="" compact />
+          </Link>
+          <p>World-class group travel coordination for tour operators and travellers.</p>
+          <div className="ltt-footer-links">
+            <Link href={JOIN_PATH}>Join your trip</Link>
+            <Link href="/admin">Operations portal</Link>
+            <Link href="/#features">Features</Link>
+          </div>
           <span className="ltt-footer-copy">© {new Date().getFullYear()} LTT BD</span>
         </div>
       </footer>

@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { SharingStatus } from '@/types/lttbd';
 import BrandIdentity from '@/components/BrandIdentity';
 import { apiFetch, getQueryParam } from '@/lib/api-client';
+import { GUEST_UI_COPY, useGuestLang } from '@/lib/ux-helpers';
 import {
   Compass,
   Home,
@@ -20,6 +21,7 @@ import {
   WifiOff,
   LayoutDashboard,
   Phone,
+  Globe2,
   X
 } from 'lucide-react';
 
@@ -56,10 +58,12 @@ export function MinimalNav({
 }: MinimalNavProps) {
   const pathname = usePathname() || '/';
   const router = useRouter();
+  const [lang, setLang] = useGuestLang();
+  const t = GUEST_UI_COPY[lang];
+
   const isTouristArea = pathname.startsWith('/trip');
   const isAdminArea = pathname.startsWith('/admin');
   const isJoinArea = pathname.startsWith('/join');
-  const pathParts = pathname.split('/');
   const currentTripId = tripId || getQueryParam('id') || undefined;
 
   // Persistent SOS modal available on every tourist page
@@ -71,23 +75,39 @@ export function MinimalNav({
 
   const brandHref = isTouristArea && currentTripId ? `/trip?id=${encodeURIComponent(currentTripId)}` : isAdminArea ? '/admin' : '/';
 
-  const links: Array<{ href: string; label: string; icon: LucideIcon; exact?: boolean }> = isTouristArea && currentTripId
+  const mapHref = currentTripId ? `/trip?id=${encodeURIComponent(currentTripId)}` : '/trip';
+  const chatHref = currentTripId ? `/trip/chat?id=${encodeURIComponent(currentTripId)}` : '/trip/chat';
+  const essentialsHref = currentTripId ? `/trip/essentials?id=${encodeURIComponent(currentTripId)}` : '/trip/essentials';
+
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const isMapActive = normalizedPath === '/trip';
+  const isChatActive = normalizedPath === '/trip/chat';
+  const isEssentialsActive = normalizedPath === '/trip/essentials';
+
+  const links: Array<{ href: string; label: string; icon: LucideIcon; active: boolean }> = isTouristArea && currentTripId
     ? [
-        { href: `/trip?id=${encodeURIComponent(currentTripId || '')}`, label: 'Live map', icon: MapPin, exact: true },
-        { href: `/trip/chat?id=${encodeURIComponent(currentTripId || '')}`, label: chatCount !== undefined ? `Messages ${chatCount}` : 'Messages', icon: MessageCircle },
-        { href: `/trip/essentials?id=${encodeURIComponent(currentTripId || '')}`, label: 'Trip essentials', icon: Building2 }
+        { href: mapHref, label: t.liveMap, icon: MapPin, active: isMapActive },
+        {
+          href: chatHref,
+          label: chatCount !== undefined && chatCount > 0 ? `${t.messages} (${chatCount})` : t.messages,
+          icon: MessageCircle,
+          active: isChatActive
+        },
+        { href: essentialsHref, label: t.essentials, icon: Building2, active: isEssentialsActive }
       ]
     : isAdminArea
       ? [
-          { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-          ...(currentTripId ? [{ href: `/admin/trip?id=${encodeURIComponent(currentTripId || '')}`, label: 'Trip command', icon: ShieldCheck }] : [])
+          { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, active: normalizedPath === '/admin' },
+          ...(currentTripId
+            ? [{ href: `/admin/trip?id=${encodeURIComponent(currentTripId)}`, label: 'Trip command', icon: ShieldCheck, active: normalizedPath === '/admin/trip' }]
+            : [])
         ]
       : isJoinArea
-        ? [{ href: '/', label: 'Back to home', icon: Home, exact: true }]
+        ? [{ href: '/', label: 'Back to home', icon: Home, active: false }]
         : [
-            { href: '/#features', label: 'Features', icon: Compass },
-            { href: '/admin', label: 'Operations portal', icon: ShieldCheck },
-            { href: '/join', label: 'Join a trip', icon: UserRoundPlus }
+            { href: '/#features', label: 'Features', icon: Compass, active: false },
+            { href: '/admin', label: 'Operations portal', icon: ShieldCheck, active: false },
+            { href: '/join', label: 'Join your trip', icon: UserRoundPlus, active: false }
           ];
 
   async function submitGlobalSos(e: React.FormEvent) {
@@ -147,9 +167,8 @@ export function MinimalNav({
           <nav className="ltt-nav-links" aria-label="Main navigation">
             {links.map((item) => {
               const Icon = item.icon;
-              const active = item.exact ? pathname === item.href : pathname.startsWith(item.href) && item.href !== '/#features';
               return (
-                <Link key={item.href} href={item.href} className={`ltt-nav-link${active ? ' is-active' : ''}`}>
+                <Link key={item.href} href={item.href} className={`ltt-nav-link${item.active ? ' is-active' : ''}`}>
                   <Icon size={15} strokeWidth={2.1} />
                   <span>{item.label}</span>
                   {item.href.includes('/chat') && hasActiveSos && <i className="ltt-nav-alert-dot" aria-label="Active help request" />}
@@ -158,13 +177,40 @@ export function MinimalNav({
             })}
           </nav>
 
-          {typeof sharingEnabled === 'boolean' && onToggleSharing && (
-            <button type="button" onClick={onToggleSharing} className={`ltt-gps-toggle${sharingEnabled && sharingStatus === 'sharing' ? ' is-on' : ''}${sharingEnabled && sharingStatus === 'unavailable' ? ' is-unavailable' : ''}`} aria-pressed={sharingEnabled}>
-              {sharingEnabled && sharingStatus === 'sharing' ? <Radio size={15} /> : <WifiOff size={15} />}
-              <span>{!sharingEnabled ? 'Sharing paused' : sharingStatus === 'unavailable' ? 'Location unavailable' : sharingStatus === 'offline' ? 'Connection inactive' : 'Location sharing on'}</span>
-              <i />
-            </button>
-          )}
+          <div className="flex items-center gap-2 ml-auto sm:ml-0">
+            {isTouristArea && (
+              <button
+                type="button"
+                onClick={() => setLang(lang === 'en' ? 'bn' : 'en')}
+                title="Switch language (English / বাংলা)"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 active:scale-95 text-[11px] font-extrabold text-slate-700 transition shrink-0"
+              >
+                <Globe2 className="w-3.5 h-3.5 text-brand-600" />
+                <span>{lang === 'en' ? 'বাংলা' : 'EN'}</span>
+              </button>
+            )}
+
+            {typeof sharingEnabled === 'boolean' && onToggleSharing && (
+              <button
+                type="button"
+                onClick={onToggleSharing}
+                className={`ltt-gps-toggle${sharingEnabled && sharingStatus === 'sharing' ? ' is-on' : ''}${sharingEnabled && sharingStatus === 'unavailable' ? ' is-unavailable' : ''}`}
+                aria-pressed={sharingEnabled}
+              >
+                {sharingEnabled && sharingStatus === 'sharing' ? <Radio size={15} /> : <WifiOff size={15} />}
+                <span>
+                  {!sharingEnabled
+                    ? t.sharingPaused
+                    : sharingStatus === 'unavailable'
+                      ? 'GPS unavailable'
+                      : sharingStatus === 'offline'
+                        ? 'Reconnecting'
+                        : t.sharingOn}
+                </span>
+                <i />
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -174,14 +220,14 @@ export function MinimalNav({
           <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300 shrink-0">
-                <Phone className="w-3 h-3" /> HELPLINE
+                <Phone className="w-3 h-3" /> {t.helpline}
               </span>
               <span className="text-xs font-semibold text-slate-100 truncate">
                 {organizerContact
-                  ? `${organizerName || 'Tour Organizer'}: ${organizerContact}`
+                  ? `${organizerName || 'Tour Leader'}: ${organizerContact}`
                   : hasActiveSos
                     ? 'Active SOS Alert — Tour Operations has your request.'
-                    : '24/7 Tour Support & Emergency Assistance'}
+                    : '24/7 Tour Support & Group Assistance'}
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -189,62 +235,92 @@ export function MinimalNav({
                 <>
                   <a
                     href={`tel:${organizerContact.replace(/[^+\d]/g, '')}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 text-xs font-extrabold shadow-sm transition"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white px-3 py-1.5 text-xs font-extrabold shadow-sm transition"
                   >
                     <Phone className="w-3.5 h-3.5" />
-                    Call Helpline
+                    {t.callHelpline}
                   </a>
                   <a
                     href={`https://wa.me/${organizerContact.replace(/[^\d]/g, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hidden sm:inline-flex items-center gap-1 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 px-2.5 py-1.5 text-xs font-bold transition"
+                    className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 px-2.5 py-1.5 text-xs font-bold transition"
                   >
                     <MessageCircle className="w-3.5 h-3.5 text-emerald-300" />
-                    WhatsApp
+                    {t.whatsapp}
                   </a>
                 </>
               )}
               <button
                 type="button"
                 onClick={() => setSosModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 text-xs font-extrabold shadow-sm transition ring-1 ring-rose-400/60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white px-3.5 py-1.5 text-xs font-extrabold shadow-sm transition ring-1 ring-rose-400/60"
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                {hasActiveSos ? 'SOS ACTIVE' : 'SOS HELP'}
+                {hasActiveSos ? t.sosActive : t.sosHelp}
               </button>
             </div>
           </div>
         </div>
       )}
 
+      {/* Mobile Thumb-Zone Bottom Navigation Bar for Tourist Pages */}
+      {isTouristArea && currentTripId && (
+        <nav className="ltt-mobile-bottom-nav" aria-label="Mobile trip navigation">
+          <Link href={mapHref} className={`ltt-bottom-nav-item${isMapActive ? ' is-active' : ''}`}>
+            <MapPin size={19} strokeWidth={2.2} />
+            <span>{t.liveMap}</span>
+          </Link>
+          <Link href={chatHref} className={`ltt-bottom-nav-item${isChatActive ? ' is-active' : ''}`}>
+            <MessageCircle size={19} strokeWidth={2.2} />
+            <span>{t.messages}</span>
+            {typeof chatCount === 'number' && chatCount > 0 && (
+              <span className="ltt-bottom-nav-badge">{chatCount > 99 ? '99+' : chatCount}</span>
+            )}
+          </Link>
+          <Link href={essentialsHref} className={`ltt-bottom-nav-item${isEssentialsActive ? ' is-active' : ''}`}>
+            <Building2 size={19} strokeWidth={2.2} />
+            <span>{t.essentials}</span>
+          </Link>
+          <button type="button" onClick={() => setSosModalOpen(true)} className="ltt-bottom-nav-item is-sos">
+            <ShieldAlert size={19} strokeWidth={2.3} />
+            <span>{hasActiveSos ? t.sosActive : t.sosHelp}</span>
+          </button>
+        </nav>
+      )}
+
       {/* Global SOS Modal */}
       {sosModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-rose-200">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-lg font-extrabold text-rose-700 flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5" /> Request Immediate Help (SOS)
+                <ShieldAlert className="w-5 h-5" />
+                {lang === 'bn' ? 'জরুরি সাহায্য চান (SOS)' : 'Request Immediate Help (SOS)'}
               </h2>
-              <button type="button" onClick={() => setSosModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setSosModalOpen(false)} className="p-1 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-xs text-slate-600 mb-4">
-              Sends your name, contact details, and live GPS coordinates to Operations and opens an emergency chat.
+              {lang === 'bn'
+                ? 'আপনার নাম, ফোন নম্বর এবং লাইভ লোকেশন সাথে সাথে ট্যুর লিডারের কাছে পাঠানো হবে।'
+                : 'Sends your name, contact details, and live GPS coordinates directly to your Tour Leader and opens live support chat.'}
             </p>
             {sosError && (
-              <div className="mb-3 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700">
+              <div className="mb-3 rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700 font-semibold">
                 {sosError}
               </div>
             )}
             <form onSubmit={submitGlobalSos} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Reason</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'bn' ? 'সমস্যার ধরন' : 'Reason'}
+                </label>
                 <select
                   value={sosCategory}
                   onChange={(e) => setSosCategory(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-900 bg-white"
                 >
                   <option>Lost / separated from group</option>
                   <option>Medical assistance</option>
@@ -256,12 +332,14 @@ export function MinimalNav({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Note / Landmark</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'bn' ? 'আপনি কোথায় আছেন / বিস্তারিত' : 'Note / Landmark'}
+                </label>
                 <input
                   type="text"
                   value={sosNote}
                   onChange={(e) => setSosNote(e.target.value)}
-                  placeholder="Describe where you are or what you need..."
+                  placeholder={lang === 'bn' ? 'কাছাকাছি কোনো দোকান বা হোটেলের নাম লিখুন...' : 'Describe where you are or what you need...'}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900"
                 />
               </div>
@@ -271,14 +349,14 @@ export function MinimalNav({
                   onClick={() => setSosModalOpen(false)}
                   className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
-                  Cancel
+                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={sendingSos}
-                  className="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2.5 text-xs font-extrabold shadow-sm"
+                  className="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white py-2.5 text-xs font-extrabold shadow-sm transition"
                 >
-                  {sendingSos ? 'Sending...' : 'SEND SOS & CHAT'}
+                  {sendingSos ? 'Sending...' : lang === 'bn' ? 'SOS পাঠান ও চ্যাট করুন' : 'SEND SOS & CHAT'}
                 </button>
               </div>
             </form>

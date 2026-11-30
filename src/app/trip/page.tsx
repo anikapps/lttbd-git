@@ -5,21 +5,21 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiFetch, getQueryParam } from '@/lib/api-client';
 import {
-  MapPin,
   AlertTriangle,
   Radio,
-  WifiOff,
   Navigation,
   ExternalLink,
   Flag,
   Building2,
-  MessageSquare,
   ClipboardCheck,
   ShieldAlert,
   Phone,
   CarTaxiFront,
   Share2,
-  X
+  X,
+  ArrowRight,
+  Compass,
+  Users
 } from 'lucide-react';
 import GroupMap, { MapMarkerPerson } from '@/components/GroupMap';
 import MinimalNav from '@/components/MinimalNav';
@@ -28,7 +28,6 @@ import {
   EmergencyAlert,
   MeetingPoint,
   HeadcountSession,
-  AssistanceCategory,
   TripEssentialHub,
   GroupChatMessage
 } from '@/types/lttbd';
@@ -37,6 +36,11 @@ import {
   formatDistance,
   buildGoogleMapsDirectionsUrl
 } from '@/lib/geo';
+import {
+  GUEST_UI_COPY,
+  getDestinationTaxiPhrases,
+  useGuestLang
+} from '@/lib/ux-helpers';
 
 interface TouristMapStateResponse {
   trip: {
@@ -58,67 +62,67 @@ interface TouristMapStateResponse {
   myAlerts: EmergencyAlert[];
 }
 
-const SOS_CATEGORIES: AssistanceCategory[] = [
-  'Lost / separated from group',
-  'Medical assistance',
-  'Accident / injury',
-  'Transport assistance',
-  'Safety / security concern',
-  'Cannot find meeting point',
-  'Other'
-];
-
 export default function TouristHomeMapPage() {
   const router = useRouter();
+  const [lang] = useGuestLang();
+  const t = GUEST_UI_COPY[lang];
+
   const [tripId, setTripId] = useState('');
-  useEffect(() => { setTripId(getQueryParam('id')); }, []);
+  const [tripIdReady, setTripIdReady] = useState(false);
+  useEffect(() => {
+    setTripId(getQueryParam('id'));
+    setTripIdReady(true);
+  }, []);
 
   const [state, setState] = useState<TouristMapStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tripCompleted, setTripCompleted] = useState(false);
 
   const [sharingEnabled, setSharingEnabled] = useState(true);
   const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number; acc: number } | null>(null);
-  const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
+  const [focusedMemberId] = useState<string | null>(null);
 
   // Navigation Confirmation Modal State
   const [navTargetMember, setNavTargetMember] = useState<MapMarkerPerson | null>(null);
   const [navTargetMp, setNavTargetMp] = useState<MeetingPoint | null>(null);
 
-  // SOS Modal
-  const [confirmSosModal, setConfirmSosModal] = useState(false);
+  // Multilingual Show to Taxi Modal
   const [taxiCardOpen, setTaxiCardOpen] = useState(false);
-  const [sosCategory, setSosCategory] = useState<AssistanceCategory>('Lost / separated from group');
-  const [sosDescription, setSosDescription] = useState('');
-  const [sendingHelp, setSendingHelp] = useState(false);
 
   const sharingRef = useRef(sharingEnabled);
   sharingRef.current = sharingEnabled;
 
   const fetchGroupState = useCallback(async () => {
+    if (!tripIdReady) return;
+    if (!tripId) {
+      router.replace('/join');
+      return;
+    }
     try {
-      if (!tripId) return;
       const res = await apiFetch(`/api/tourist/trip/${tripId}`);
       if (res.status === 401) {
-        router.push('/');
+        router.replace('/join');
         return;
       }
       if (res.status === 410) {
         setState(null);
+        setTripCompleted(true);
         setLoading(false);
         return;
       }
       if (!res.ok) return;
       const data = (await res.json()) as TouristMapStateResponse;
       setState(data);
+      setTripCompleted(false);
       if (data.me) {
         setSharingEnabled(data.me.sharing_enabled);
       }
+      setLoading(false);
     } catch {
-      // Smoothly keep state
-    } finally {
+      // Preserve last valid state on transient network hiccup
       setLoading(false);
     }
-  }, [tripId, router]);
+  }, [tripId, tripIdReady, router]);
 
   const transmitLocationUpdate = useCallback(
     async (
@@ -166,7 +170,6 @@ export default function TouristHomeMapPage() {
         transmitLocationUpdate(true, coords, 'sharing');
       },
       () => {
-        // A denied or unavailable GPS fix is a real unavailable state, not a fabricated pin.
         setLastCoords(null);
         transmitLocationUpdate(true, null, 'unavailable');
       },
@@ -211,7 +214,7 @@ export default function TouristHomeMapPage() {
 
   const handleHeadcountCheckIn = async (sessionId: string) => {
     if (!tripId) return;
-        await apiFetch(`/api/tourist/trip/${tripId}`, {
+    await apiFetch(`/api/tourist/trip/${tripId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -223,48 +226,48 @@ export default function TouristHomeMapPage() {
     await fetchGroupState();
   };
 
-  // When SOS is sent, immediately record it and redirect to the dedicated Operations Chat page!
-  const handleSubmitSos = async () => {
-    setSendingHelp(true);
-    try {
-      if (!tripId) return;
-      const res = await apiFetch(`/api/tourist/trip/${tripId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'emergency_help',
-          category: sosCategory,
-          note: sosDescription || sosCategory,
-          latitude: lastCoords?.lat ?? state?.me?.latitude ?? null,
-          longitude: lastCoords?.lng ?? state?.me?.longitude ?? null,
-          accuracy: lastCoords?.acc ?? state?.me?.accuracy ?? null
-        })
-      });
-      if (res.ok) {
-        setConfirmSosModal(false);
-        router.push(`/trip/chat?id=${encodeURIComponent(tripId)}&sos=1`);
-      }
-    } finally {
-      setSendingHelp(false);
-    }
-  };
-
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 text-sm text-slate-500">
-        Opening LTT BD Satellite Map...
+      <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-3 bg-slate-50 min-h-screen">
+        <div className="w-10 h-10 rounded-2xl bg-brand-600/10 text-brand-600 flex items-center justify-center animate-pulse">
+          <Compass className="w-5 h-5" />
+        </div>
+        <div className="text-sm font-bold text-slate-700">Opening your live group map...</div>
       </div>
     );
   }
 
-  if (!state) {
+  if (tripCompleted || !state) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 text-center">
-        <div className="bg-white max-w-md w-full p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <h1 className="text-base font-bold text-slate-900">Trip Completed</h1>
-          <p className="text-xs text-slate-600">
-            This tour has ended and all trip-associated personal data and location records have been removed.
-          </p>
+      <div className="flex-1 flex items-center justify-center p-6 text-center min-h-screen bg-slate-50">
+        <div className="bg-white max-w-md w-full p-7 rounded-3xl border border-slate-200 shadow-lg space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <Compass className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-extrabold text-slate-900">
+              {tripCompleted ? 'Welcome Home — Trip Completed!' : 'Session Not Active'}
+            </h1>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {tripCompleted
+                ? 'Thank you for travelling with us! This tour has concluded and its live tracking session has been closed.'
+                : 'We could not load your active tour session. Sign in again with your name and phone or passport number.'}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 pt-2">
+            <Link
+              href="/join"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold py-3 px-4 shadow-sm"
+            >
+              Join a Trip <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/?stay=1"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold py-3 px-4"
+            >
+              Back to Home
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -275,6 +278,7 @@ export default function TouristHomeMapPage() {
     (a) => a.status !== 'resolved' && a.status !== 'Resolved' && a.status !== 'Closed' && a.status !== 'Cancelled'
   );
   const nextMeetingPoint = meetingPoints[0] || null;
+  const liveSharingPeers = peers.filter((p) => p.effective_status === 'sharing').length;
 
   const myLat = lastCoords?.lat ?? me?.latitude ?? null;
   const myLng = lastCoords?.lng ?? me?.longitude ?? null;
@@ -299,8 +303,10 @@ export default function TouristHomeMapPage() {
         })
       : '#';
 
+  const taxiPhrases = getDestinationTaxiPhrases(trip.destination);
+
   return (
-    <div className="ltt-tourist-map-page flex-1 flex flex-col bg-slate-100 min-h-screen">
+    <div className="ltt-tourist-map-page ltt-has-bottom-nav flex-1 flex flex-col bg-slate-100 min-h-screen">
       <MinimalNav
         tripId={tripId}
         tripName={trip.name}
@@ -308,15 +314,15 @@ export default function TouristHomeMapPage() {
         chatCount={groupMessages.length}
         hasActiveSos={Boolean(activeAlert)}
         organizerContact={trip.organizer_contact || trip.essentials?.organizer_hotline}
-        organizerName={trip.essentials?.organizer_name || 'Tour Organizer'}
+        organizerName={trip.essentials?.organizer_name || 'Tour Leader'}
         sharingEnabled={sharingEnabled}
         sharingStatus={me?.effective_status}
         onToggleSharing={handleToggleSharing}
       />
 
-      <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-4 flex-1 flex flex-col">
-        {/* Top Action Bar: Next Meeting Point + Prominent Pulsing Red "I NEED HELP" Button */}
-        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-7xl w-full mx-auto p-3 sm:p-5 space-y-3.5 flex-1 flex flex-col">
+        {/* Top Action Bar: Next Meeting Point + Group Pulse + High-Utility Travel Buttons (No duplicate SOS!) */}
+        <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-wrap items-center justify-between gap-3">
           {nextMeetingPoint ? (
             <button
               type="button"
@@ -324,56 +330,66 @@ export default function TouristHomeMapPage() {
                 setNavTargetMember(null);
                 setNavTargetMp(nextMeetingPoint);
               }}
-              className="text-left min-w-0 flex-1 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3.5 py-2 rounded-xl transition"
+              className="text-left min-w-0 flex-1 bg-amber-50 hover:bg-amber-100/90 border border-amber-200 px-3.5 py-2.5 rounded-xl transition"
             >
-              <div className="text-[10px] font-extrabold uppercase text-amber-800 flex items-center gap-1">
-                <Flag className="w-3 h-3" /> Next Meeting Point (Tap for Google Maps Directions)
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                <Flag className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.nextMeetingPoint} · {t.tapForDirections}</span>
               </div>
-              <div className="text-xs font-bold text-slate-900 truncate">
-                {nextMeetingPoint.title} — {nextMeetingPoint.notes}
+              <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate mt-0.5">
+                {nextMeetingPoint.title}
+                {nextMeetingPoint.notes ? ` — ${nextMeetingPoint.notes}` : ''}
               </div>
             </button>
           ) : (
-            <div className="text-xs text-slate-600 font-medium px-2">
-              Click any tourist in the list beside the map to inspect their live location and get directions.
+            <div className="flex items-center gap-2.5 px-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 text-brand-700 border border-blue-200 px-3 py-1 text-xs font-extrabold">
+                <Users className="w-3.5 h-3.5" />
+                {peers.length} in group · {liveSharingPeers} live
+              </span>
+              <span className="hidden md:inline text-xs text-slate-500 font-medium">
+                Tap any traveller on the map or list to check their location and get walking directions.
+              </span>
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!sharingEnabled && (
+              <button
+                type="button"
+                onClick={handleToggleSharing}
+                className="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm transition"
+              >
+                <Radio className="w-4 h-4 animate-pulse" />
+                {t.resumeGps}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setTaxiCardOpen(true)}
-              className="bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-amber-300 transition"
+              className="bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-amber-300 transition"
             >
               <CarTaxiFront className="w-4 h-4 text-amber-700" />
-              Show to Taxi
+              {t.showToTaxi}
             </button>
             {(trip.organizer_contact || trip.essentials?.organizer_hotline) && myLat !== null && myLng !== null && (
               <a
                 href={`https://wa.me/${(trip.organizer_contact || trip.essentials?.organizer_hotline || '').replace(/[^\d]/g, '')}?text=${encodeURIComponent(`Hi! This is ${me?.display_name || 'a traveller'} (${me?.tourist_code || ''}) on ${trip.name}. Here is my live location: https://www.google.com/maps?q=${myLat.toFixed(6)},${myLng.toFixed(6)}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-emerald-200 transition"
+                className="bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-900 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-emerald-200 transition"
               >
                 <Share2 className="w-4 h-4 text-emerald-600" />
-                Share Pin
+                {t.sharePin}
               </a>
             )}
             <Link
               href={`/trip/essentials?id=${encodeURIComponent(tripId)}`}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5"
+              className="bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 transition"
             >
               <Building2 className="w-4 h-4 text-brand-600" />
-              Hotel &amp; Airport
+              {t.hotelAirport}
             </Link>
-            <button
-              type="button"
-              onClick={() => setConfirmSosModal(true)}
-              className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 active:scale-95 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-1.5 transition ring-2 ring-red-400/50"
-            >
-              <AlertTriangle className="w-4 h-4 animate-bounce" />
-              I NEED HELP (SOS)
-            </button>
           </div>
         </div>
 
@@ -387,7 +403,7 @@ export default function TouristHomeMapPage() {
                   SOS Alert Active — Status: {activeAlert.status}
                 </div>
                 <p className="text-xs text-red-100">
-                  {activeAlert.category} • Operations has received your live GPS location.
+                  {activeAlert.category} • Tour Operations has your live GPS location.
                 </p>
               </div>
             </div>
@@ -407,25 +423,25 @@ export default function TouristHomeMapPage() {
           return (
             <div
               key={hc.id}
-              className="bg-brand-600 text-white rounded-2xl px-4 py-3 flex items-center justify-between gap-2 shadow"
+              className="bg-gradient-to-r from-brand-600 to-indigo-700 text-white rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-md"
             >
-              <div className="text-xs font-bold flex items-center gap-1.5">
-                <ClipboardCheck className="w-4 h-4 text-gold-400 shrink-0" />
-                <span>Roll Call Active: {hc.title}</span>
+              <div className="text-xs sm:text-sm font-extrabold flex items-center gap-2">
+                <ClipboardCheck className="w-5 h-5 text-gold-400 shrink-0" />
+                <span>{t.rollCallActive}: {hc.title}</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleHeadcountCheckIn(hc.id)}
-                className="bg-gold-400 hover:bg-gold-500 text-navy-950 font-extrabold text-xs px-3.5 py-1.5 rounded-xl shrink-0 shadow"
+                className="bg-gold-400 hover:bg-gold-500 active:scale-95 text-navy-950 font-extrabold text-xs px-4 py-2 rounded-xl shrink-0 shadow transition"
               >
-                ✓ Confirm I Am Present
+                ✓ {t.confirmPresent}
               </button>
             </div>
           );
         })}
 
-        {/* Main Satellite Group Map with Built-In Side-by-Side Tourist List & Inspector */}
-        <div className="bg-white p-3 rounded-3xl border border-slate-200 shadow-sm flex-1">
+        {/* Main Interactive Group Map with Built-In Side-by-Side Tourist List & Inspector */}
+        <div className="bg-white p-2.5 sm:p-3 rounded-3xl border border-slate-200 shadow-sm flex-1">
           <GroupMap
             members={peers}
             meetingPoints={meetingPoints}
@@ -436,7 +452,7 @@ export default function TouristHomeMapPage() {
             routeTargetMeetingPoint={navTargetMp}
             isAdminView={false}
             showSideList={true}
-            heightClass="h-[460px] sm:h-[520px]"
+            heightClass="h-[460px] sm:h-[540px]"
             onRequestDirections={(m) => {
               setNavTargetMp(null);
               setNavTargetMember(m);
@@ -470,7 +486,7 @@ export default function TouristHomeMapPage() {
             </div>
 
             <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 border border-slate-200 leading-relaxed">
-              Confirm below to open turn-by-turn directions to <strong>{activeNavTitle}</strong> in <strong>Google Maps</strong>.
+              Open turn-by-turn walking directions to <strong>{activeNavTitle}</strong> in <strong>Google Maps</strong>.
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -480,7 +496,7 @@ export default function TouristHomeMapPage() {
                   setNavTargetMember(null);
                   setNavTargetMp(null);
                 }}
-                className="py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
+                className="py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
                 Cancel
               </button>
@@ -502,74 +518,13 @@ export default function TouristHomeMapPage() {
         </div>
       )}
 
-      {/* SOS Help Request Modal (Redirects immediately to Operations Live Chat!) */}
-      {confirmSosModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-red-600 space-y-4">
-            <div className="text-center space-y-1.5">
-              <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">
-                <AlertTriangle className="w-7 h-7" />
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900">Request Immediate Help (SOS)</h3>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                This sends your name, contact details, and live GPS coordinates to Operations and opens a live emergency chat with your Tour Leader.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Reason</label>
-              <select
-                value={sosCategory}
-                onChange={(e) => setSosCategory(e.target.value as AssistanceCategory)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white"
-              >
-                {SOS_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Note / Landmark</label>
-              <input
-                type="text"
-                placeholder="Describe where you are or what you need..."
-                value={sosDescription}
-                onChange={(e) => setSosDescription(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setConfirmSosModal(false)}
-                className="py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={sendingHelp}
-                onClick={handleSubmitSos}
-                className="py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold shadow-md"
-              >
-                {sendingHelp ? 'Opening SOS Chat...' : 'SEND SOS & CHAT'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Show to Taxi Driver — High-Contrast Emergency Hotel & Helpline Card */}
+      {/* Upgraded Multilingual Show to Taxi Driver Card */}
       {taxiCardOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-4 border-amber-400 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 px-3 py-1 text-xs font-extrabold uppercase">
-                <CarTaxiFront className="w-4 h-4" /> Show to Taxi / Helper
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-950 px-3 py-1 text-xs font-extrabold uppercase">
+                <CarTaxiFront className="w-4 h-4" /> Show to Taxi Driver
               </span>
               <button
                 type="button"
@@ -580,6 +535,19 @@ export default function TouristHomeMapPage() {
               </button>
             </div>
 
+            {/* Local-Language High-Contrast Phrase Banner */}
+            <div className="rounded-2xl bg-amber-400 text-slate-950 p-4 space-y-1">
+              <div className="text-[10px] font-black uppercase tracking-widest opacity-80">
+                {taxiPhrases.languageLabel}
+              </div>
+              <div className="text-lg font-black leading-snug">
+                {taxiPhrases.takeMeToHotel}
+              </div>
+              <div className="text-xs font-bold opacity-85">
+                {taxiPhrases.callMyGuide}
+              </div>
+            </div>
+
             <div className="rounded-2xl bg-slate-900 text-white p-4 space-y-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                 Please Take Me To This Hotel
@@ -588,7 +556,7 @@ export default function TouristHomeMapPage() {
                 {trip.essentials?.hotel_name || trip.destination || 'Group Hotel'}
               </div>
               <div className="text-sm text-slate-200 leading-relaxed">
-                {trip.essentials?.hotel_address || 'Address not set yet — please call Tour Organizer below.'}
+                {trip.essentials?.hotel_address || 'Address not set yet — please call our Tour Leader below.'}
               </div>
               {trip.essentials?.hotel_phone && (
                 <a
@@ -604,7 +572,7 @@ export default function TouristHomeMapPage() {
               <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-extrabold uppercase text-emerald-800">
-                    Tour Organizer Helpline
+                    Tour Leader Helpline
                   </div>
                   <div className="text-base font-black text-slate-900">
                     {trip.essentials?.organizer_name || 'Tour Leader'}
@@ -615,7 +583,7 @@ export default function TouristHomeMapPage() {
                 </div>
                 <a
                   href={`tel:${(trip.organizer_contact || trip.essentials?.organizer_hotline || '').replace(/[^+\d]/g, '')}`}
-                  className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-3 shadow flex items-center gap-1.5 shrink-0"
+                  className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs px-4 py-3 shadow flex items-center gap-1.5 shrink-0 transition"
                 >
                   <Phone className="w-4 h-4" /> CALL
                 </a>
@@ -626,7 +594,7 @@ export default function TouristHomeMapPage() {
               <button
                 type="button"
                 onClick={() => setTaxiCardOpen(false)}
-                className="py-3 rounded-xl border border-slate-300 text-xs font-extrabold text-slate-700"
+                className="py-3 rounded-xl border border-slate-300 text-xs font-extrabold text-slate-700 hover:bg-slate-50"
               >
                 Close
               </button>

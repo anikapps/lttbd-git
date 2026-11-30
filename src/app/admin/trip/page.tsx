@@ -574,23 +574,23 @@ export default function AdminTripConsolePage() {
             Sync Live
           </button>
           {trip.status !== 'completed' && trip.status !== 'archived' ? (
-            <>
+            <div className="flex items-center gap-2 pl-2.5 ml-1 border-l border-white/15">
               <button
                 type="button"
                 onClick={() => handlePostAction({ action: 'archive_trip' }, 'Trip archived.')}
-                className="text-xs font-bold text-white bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-xl"
+                className="text-xs font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 active:scale-95 px-3 py-2 rounded-xl border border-white/10 transition"
               >
                 Archive
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmEndTrip(true)}
-                className="text-xs font-bold text-white bg-red-600 hover:bg-red-700 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm"
+                className="text-xs font-bold text-white bg-rose-600/90 hover:bg-rose-600 active:scale-95 px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 End Trip &amp; Purge
               </button>
-            </>
+            </div>
           ) : (
             <button
               type="button"
@@ -607,7 +607,7 @@ export default function AdminTripConsolePage() {
       <div className="bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center gap-2 overflow-x-auto">
         {[
           { id: 'command_map', label: 'Live Map & Radar', icon: MapPin },
-          { id: 'incidents', label: `SOS Incident Inbox (${openAlerts.length})`, icon: ShieldAlert },
+          { id: 'incidents', label: `SOS Inbox (${openAlerts.length} Open${alerts.length > openAlerts.length ? ` · ${alerts.length - openAlerts.length} Resolved` : ''})`, icon: ShieldAlert },
           { id: 'directory', label: `Tourist Directory (${passengers.length})`, icon: Users },
           { id: 'group_chat', label: `Live Group Chat (${groupMessages.length})`, icon: MessageCircle },
           { id: 'coordination', label: 'Headcounts, Zones & Broadcasts', icon: ClipboardCheck },

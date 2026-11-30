@@ -17,6 +17,7 @@ import {
 import { useTripRealtime } from '@/lib/realtime';
 import { apiFetch } from '@/lib/api-client';
 import type { GroupChatMessage } from '@/types/lttbd';
+import { formatStaffDisplayName } from '@/lib/ux-helpers';
 
 export interface LocalChatMsg extends GroupChatMessage {
   _status?: 'sending' | 'sent' | 'failed';
@@ -293,13 +294,21 @@ export function RealtimeGroupChat({
         </div>
       )}
 
-      {/* Pinned Banner */}
-      {pinnedMessages.length > 0 && (
-        <div className="px-4 py-2 bg-amber-500/15 border-b border-amber-400/30 text-xs text-amber-200 flex items-center gap-2">
-          <Pin className="w-3.5 h-3.5 shrink-0 text-amber-400" />
-          <span className="truncate font-semibold">{pinnedMessages[pinnedMessages.length - 1].message}</span>
-        </div>
-      )}
+      {/* Pinned Banner — auto-calms if a pinned SOS alert has already been resolved */}
+      {pinnedMessages.length > 0 && (() => {
+        const latestPinned = pinnedMessages[pinnedMessages.length - 1];
+        const isPinnedSos = latestPinned.message.includes('SOS ALERT');
+        const hasLaterResolve = isPinnedSos && messages.some(
+          (msg) => msg.message.includes('SOS RESOLVED') && new Date(msg.created_at).getTime() >= new Date(latestPinned.created_at).getTime()
+        );
+        if (hasLaterResolve) return null;
+        return (
+          <div className="px-4 py-2 bg-amber-500/15 border-b border-amber-400/30 text-xs text-amber-200 flex items-center gap-2">
+            <Pin className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+            <span className="truncate font-semibold">{latestPinned.message}</span>
+          </div>
+        );
+      })()}
 
       {/* Messages Feed */}
       <div
@@ -336,7 +345,7 @@ export function RealtimeGroupChat({
                 <div className="flex items-center justify-between gap-4 text-[11px] font-bold mb-1">
                   <span className={isMine ? 'text-blue-100' : isStaff ? 'text-amber-300' : 'text-amber-400'}>
                     {isStaff && <Megaphone className="w-3 h-3 inline mr-1" />}
-                    {isMine ? `You (${senderCode})` : `${m.sender_name} (${m.sender_code})`}
+                    {isMine ? `You (${senderCode})` : isStaff ? `${formatStaffDisplayName(m.sender_name, m.sender_name)} (${m.sender_code})` : `${m.sender_name} (${m.sender_code})`}
                   </span>
                   <span className="text-slate-400 text-[10px]">
                     {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

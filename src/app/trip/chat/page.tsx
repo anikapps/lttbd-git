@@ -8,11 +8,14 @@ import { MinimalNav } from '@/components/MinimalNav';
 import { RealtimeGroupChat } from '@/components/RealtimeGroupChat';
 import { useTripRealtime } from '@/lib/realtime';
 import type { EmergencyAlert, GroupChatMessage } from '@/types/lttbd';
+import { formatStaffDisplayName } from '@/lib/ux-helpers';
 
 export default function GuestChatAndSosPage() {
   const router = useRouter();
   const [tripId, setTripId] = useState('');
-  useEffect(() => { setTripId(getQueryParam('id')); }, []);
+  useEffect(() => {
+    setTripId(getQueryParam('id'));
+  }, []);
 
   const [tab, setTab] = useState<'sos' | 'group'>('group');
   const [tripName, setTripName] = useState('Group Chat');
@@ -39,7 +42,7 @@ export default function GuestChatAndSosPage() {
     const data = await res.json();
     setTripName(data.trip?.name || 'Group Chat');
     setOrganizerContact(data.trip?.organizer_contact || data.trip?.essentials?.organizer_hotline || '');
-    setOrganizerName(data.trip?.essentials?.organizer_name || 'Tour Organizer');
+    setOrganizerName(data.trip?.essentials?.organizer_name || 'Tour Leader');
     setMe(data.me);
     setPeerCount((data.peers || []).length);
     setGroupMessages(data.groupMessages || []);
@@ -124,7 +127,7 @@ export default function GuestChatAndSosPage() {
     setClosingSos(true);
     try {
       if (!tripId) return;
-    await apiFetch(`/api/tourist/trip/${tripId}`, {
+      await apiFetch(`/api/tourist/trip/${tripId}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'close_sos', alertId: activeAlert.id })
@@ -140,7 +143,7 @@ export default function GuestChatAndSosPage() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col">
+    <div className="ltt-has-bottom-nav min-h-screen bg-slate-950 flex flex-col">
       <MinimalNav
         role="tourist"
         tripId={tripId}
@@ -205,7 +208,7 @@ export default function GuestChatAndSosPage() {
                 </div>
                 {activeAlert.assigned_responder && (
                   <span className="text-xs font-bold bg-black/25 px-3 py-1 rounded-full">
-                    Assigned: {activeAlert.assigned_responder}
+                    Assigned: {formatStaffDisplayName(activeAlert.assigned_responder, activeAlert.assigned_responder)}
                   </span>
                 )}
               </div>
@@ -219,7 +222,7 @@ export default function GuestChatAndSosPage() {
                 </div>
                 {myAlerts.length === 0 ? (
                   <div className="text-xs text-slate-400 py-6 text-center">
-                    No SOS alerts sent. Use the red <strong>I NEED HELP (SOS)</strong> banner above if you need assistance.
+                    No SOS alerts sent. Tap <strong>SOS Help</strong> above anytime if you need quick assistance.
                   </div>
                 ) : (
                   myAlerts.map((a) => (
@@ -235,19 +238,23 @@ export default function GuestChatAndSosPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-extrabold">{a.category}</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${
-                          ['resolved', 'Resolved', 'Closed', 'Cancelled'].includes(a.status)
-                            ? 'bg-emerald-600'
-                            : ['Acknowledged', 'Assigned', 'Responding'].includes(a.status)
-                            ? 'bg-amber-500 text-slate-950'
-                            : 'bg-rose-600'
-                        }`}>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full text-white ${
+                            ['resolved', 'Resolved', 'Closed', 'Cancelled'].includes(a.status)
+                              ? 'bg-emerald-600'
+                              : ['Acknowledged', 'Assigned', 'Responding'].includes(a.status)
+                                ? 'bg-amber-500 text-slate-950'
+                                : 'bg-rose-600'
+                          }`}
+                        >
                           {a.status}
                         </span>
                       </div>
-                      <div className="text-[11px] text-amber-300 mt-1 truncate">{a.message}</div>
+                      {a.message && a.message.trim() !== a.category.trim() && (
+                        <div className="text-[11px] text-amber-300 mt-1 truncate">{a.message}</div>
+                      )}
                       <div className="text-[10px] text-slate-400 mt-1">
-                        {new Date(a.created_at).toLocaleTimeString()}
+                        {new Date(a.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </button>
                   ))
@@ -258,7 +265,7 @@ export default function GuestChatAndSosPage() {
               <div className="lg:col-span-8 bg-slate-900/90 rounded-2xl border border-white/10 overflow-hidden flex flex-col">
                 {!activeAlert ? (
                   <div className="p-10 text-center text-sm text-slate-400 my-auto">
-                    Select an SOS thread or tap <strong>I NEED HELP (SOS)</strong> above to reach Tour Operations immediately.
+                    Select an SOS thread or tap <strong>SOS Help</strong> above to reach Tour Operations immediately.
                   </div>
                 ) : (
                   <>
@@ -268,7 +275,11 @@ export default function GuestChatAndSosPage() {
                           <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-400 text-slate-950">
                             {activeAlert.priority}
                           </span>
-                          <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-700 text-white">
+                          <span
+                            className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded text-white ${
+                              isClosedOrResolved ? 'bg-emerald-600' : 'bg-slate-700'
+                            }`}
+                          >
                             {activeAlert.status}
                           </span>
                           {isAcknowledged && (
@@ -280,14 +291,16 @@ export default function GuestChatAndSosPage() {
                         <h2 className="text-base font-extrabold text-white mt-1.5">
                           {me?.display_name} ({me?.tourist_code}) — {activeAlert.category}
                         </h2>
-                        <p className="text-xs text-slate-300 mt-0.5">{activeAlert.message}</p>
+                        {activeAlert.message && activeAlert.message.trim() !== activeAlert.category.trim() && (
+                          <p className="text-xs text-slate-300 mt-0.5">{activeAlert.message}</p>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
                         {organizerContact && (
                           <a
-                            href={`tel:${organizerContact}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white px-3 py-2 text-xs font-bold"
+                            href={`tel:${organizerContact.replace(/[^+\d]/g, '')}`}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white px-3 py-2 text-xs font-bold transition"
                           >
                             <Phone className="w-3.5 h-3.5" /> Call Leader
                           </a>
@@ -305,28 +318,31 @@ export default function GuestChatAndSosPage() {
                       </div>
                     </div>
 
-                    {/* Quick SOS Replies */}
-                    <div className="px-4 py-2.5 bg-slate-950/50 border-b border-white/10 flex items-center gap-2 overflow-x-auto">
-                      {[
-                        'I am waiting right where I sent the pin.',
-                        'Please call my phone now.',
-                        'I am safe now, thank you!'
-                      ].map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => sendSosReplyText(preset)}
-                          className="text-[11px] font-bold bg-slate-800 hover:bg-rose-600 text-slate-100 px-3 py-1.5 rounded-full whitespace-nowrap border border-white/10 transition"
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
+                    {/* Quick SOS Replies — shown only while SOS is active */}
+                    {!isClosedOrResolved && (
+                      <div className="px-4 py-2.5 bg-slate-950/50 border-b border-white/10 flex items-center gap-2 overflow-x-auto">
+                        {[
+                          'I am waiting right where I sent the pin.',
+                          'Please call my phone now.',
+                          'I am safe now, thank you!'
+                        ].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => sendSosReplyText(preset)}
+                            className="text-[11px] font-bold bg-slate-800 hover:bg-rose-600 text-slate-100 px-3 py-1.5 rounded-full whitespace-nowrap border border-white/10 transition"
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                     {/* SOS Messages */}
                     <div className="p-4 space-y-3 min-h-[280px] max-h-[50vh] overflow-y-auto bg-slate-950">
                       {(activeAlert.messages || []).map((msg) => {
                         const isMe = msg.sender_role === 'tourist';
+                        const cleanSender = isMe ? 'You' : formatStaffDisplayName(msg.sender_name, msg.sender_name);
                         return (
                           <div key={msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                             <div
@@ -337,7 +353,7 @@ export default function GuestChatAndSosPage() {
                               }`}
                             >
                               <div className="flex items-center justify-between gap-4 text-[11px] font-bold mb-1">
-                                <span className={isMe ? 'text-rose-100' : 'text-amber-400'}>{msg.sender_name}</span>
+                                <span className={isMe ? 'text-rose-100' : 'text-amber-400'}>{cleanSender}</span>
                                 <span className="text-slate-400 text-[10px]">
                                   {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>
@@ -350,29 +366,38 @@ export default function GuestChatAndSosPage() {
                       <div ref={sosBottomRef} />
                     </div>
 
-                    {/* SOS Reply Composer */}
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        sendSosReplyText(sosReply);
-                      }}
-                      className="p-3 bg-slate-900 border-t border-white/10 flex items-center gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={sosReply}
-                        onChange={(e) => setSosReply(e.target.value)}
-                        placeholder="Reply directly to Tour Operations..."
-                        className="flex-1 rounded-xl bg-slate-950 border border-blue-500/40 px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!sosReply.trim()}
-                        className="rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-2.5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow-lg"
+                    {/* SOS Reply Composer or Clean Resolved Banner */}
+                    {isClosedOrResolved ? (
+                      <div className="p-4 bg-emerald-950/60 border-t border-emerald-500/30 flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-xs font-bold text-emerald-200">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                          <span>This help request has been resolved. Need assistance again? Tap SOS Help above.</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          sendSosReplyText(sosReply);
+                        }}
+                        className="p-3 bg-slate-900 border-t border-white/10 flex items-center gap-2"
                       >
-                        <Send className="w-4 h-4" /> Send SOS Reply
-                      </button>
-                    </form>
+                        <input
+                          type="text"
+                          value={sosReply}
+                          onChange={(e) => setSosReply(e.target.value)}
+                          placeholder="Reply directly to Tour Operations..."
+                          className="flex-1 rounded-xl bg-slate-950 border border-blue-500/40 px-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!sosReply.trim()}
+                          className="rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white px-4 py-2.5 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow-lg"
+                        >
+                          <Send className="w-4 h-4" /> Send SOS Reply
+                        </button>
+                      </form>
+                    )}
                   </>
                 )}
               </div>
