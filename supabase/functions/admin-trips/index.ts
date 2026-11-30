@@ -49,34 +49,46 @@ Deno.serve(async (req: Request) => {
         const tripMap = new Map(visibleTrips.map((t) => [t.id, t]));
         const locMap = new Map((locs || []).map((l) => [l.member_id, l]));
         let currentlySharing = 0;
+        let stoppedSharing = 0;
+        let offlineTourists = 0;
 
         for (const m of members || []) {
           const trip = tripMap.get(m.trip_id);
           if (!trip) continue;
           const loc = locMap.get(m.id);
-          if (
-            computeEffectiveStatus(
-              Boolean(m.sharing_enabled),
-              loc ? { sharing_status: loc.sharing_status, updated_at: loc.captured_at } : undefined,
-              trip.stale_threshold_seconds || 240
-            ) === 'sharing'
-          ) {
-            currentlySharing++;
-          }
+          const eff = computeEffectiveStatus(
+            Boolean(m.sharing_enabled),
+            loc ? { sharing_status: loc.sharing_status, updated_at: loc.captured_at } : undefined,
+            trip.stale_threshold_seconds || 240
+          );
+          if (eff === 'sharing') currentlySharing++;
+          else if (eff === 'disabled') stoppedSharing++;
+          else offlineTourists++;
         }
 
         const activeAlerts = (alerts || []).filter((a) => !isResolvedStatus(a.status) && tripMap.has(a.trip_id));
+        const activeTripsCount = visibleTrips.filter((t) => t.status === 'active').length;
+        const upcomingTripsCount = visibleTrips.filter((t) => t.status === 'upcoming').length;
+        const completedTripsCount = visibleTrips.filter((t) => t.status === 'completed' || t.status === 'archived').length;
+        const registeredCount = (members || []).filter((m) => tripMap.has(m.trip_id)).length;
 
         return jsonResponse({
           mode: 'supabase',
           role: admin.role,
           metrics: {
-            totalTrips: visibleTrips.length,
-            activeTrips: visibleTrips.filter((t) => t.status === 'active').length,
-            archivedTrips: visibleTrips.filter((t) => t.status === 'archived' || t.status === 'completed').length,
-            totalRostered: (roster || []).filter((r) => tripMap.has(r.trip_id)).length,
-            totalRegistered: (members || []).filter((m) => tripMap.has(m.trip_id)).length,
+            totalActiveTrips: activeTripsCount,
+            upcomingTrips: upcomingTripsCount,
+            completedTrips: completedTripsCount,
+            totalRegisteredTourists: registeredCount,
             currentlySharing,
+            stoppedSharing,
+            offlineTourists,
+            activeEmergencyRequests: activeAlerts.length,
+            totalTrips: visibleTrips.length,
+            activeTrips: activeTripsCount,
+            archivedTrips: completedTripsCount,
+            totalRostered: (roster || []).filter((r) => tripMap.has(r.trip_id)).length,
+            totalRegistered: registeredCount,
             activeAlertsCount: activeAlerts.length
           },
           trips: visibleTrips.map((t) => ({

@@ -17,6 +17,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { MinimalNav } from '@/components/MinimalNav';
+import { AppLang, getFriendlyFirstName, getSavedLang, UI_TEXT } from '@/lib/i18n';
 import type { AnnouncementItem, TripEssentialHub } from '@/types/lttbd';
 
 interface EssentialsState {
@@ -46,6 +47,33 @@ export default function TripEssentialsPage() {
   const [data, setData] = useState<EssentialsState | null>(null);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [lang, setLang] = useState<AppLang>('en');
+  const [fxCurrency, setFxCurrency] = useState<'MYR' | 'THB' | 'AED' | 'SAR' | 'SGD' | 'USD'>('MYR');
+  const [fxAmount, setFxAmount] = useState('100');
+  const [fxRates, setFxRates] = useState<Record<string, number>>({
+    MYR: 27.5,
+    THB: 3.55,
+    AED: 32.8,
+    SAR: 32.1,
+    SGD: 90.5,
+    USD: 120.0
+  });
+  const [clockNow, setClockNow] = useState(() => new Date());
+
+  useEffect(() => {
+    setLang(getSavedLang());
+    const onLang = (e: Event) => {
+      const next = (e as CustomEvent<AppLang>).detail;
+      if (next === 'en' || next === 'bn') setLang(next);
+    };
+    window.addEventListener('lttbd-lang-change', onLang);
+    const tmr = setInterval(() => setClockNow(new Date()), 30000);
+    return () => {
+      window.removeEventListener('lttbd-lang-change', onLang);
+      clearInterval(tmr);
+    };
+  }, []);
+  const t = UI_TEXT[lang];
 
   useEffect(() => {
     const saved = localStorage.getItem(`lttbd_checklist_${tripId}`);
@@ -110,7 +138,7 @@ export default function TripEssentialsPage() {
     );
   }
 
-  const firstName = data.me.display_name.split(' ')[0] || 'Traveller';
+  const firstName = getFriendlyFirstName(data.me.display_name);
   const ess = data.trip.essentials;
   const latestAnn = data.announcements[0];
   const flights = ess?.flights || [];
@@ -128,7 +156,7 @@ export default function TripEssentialsPage() {
       : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col pb-20 md:pb-6">
       <MinimalNav
         role="tourist"
         tripId={tripId}
@@ -142,7 +170,7 @@ export default function TripEssentialsPage() {
         {/* Greeting Header */}
         <section className="rounded-3xl bg-gradient-to-br from-slate-900 to-blue-950 text-white p-6 shadow-lg">
           <div className="text-xs font-bold uppercase tracking-wider text-blue-300">{data.trip.name}</div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">Good day, {firstName}!</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">{t.goodDay}, {firstName}!</h1>
           <p className="text-sm text-blue-100 mt-1">
             Your Trip Essentials — everything you need for {data.trip.destination} in one place (cached offline).
           </p>
@@ -151,8 +179,93 @@ export default function TripEssentialsPage() {
               href={`/trip?id=${encodeURIComponent(tripId)}`}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white text-slate-900 px-3.5 py-2 text-xs font-bold"
             >
-              <MapPin className="w-3.5 h-3.5 text-blue-700" /> Back to Live Map
+              <MapPin className="w-3.5 h-3.5 text-blue-700" /> {t.backToMap}
             </Link>
+          </div>
+        </section>
+
+        {/* Smart Travel Companion Strip: Offline BDT Currency Converter + Dhaka Time */}
+        <section className="grid sm:grid-cols-2 gap-4">
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                💱 {t.currencyTitle}
+              </h2>
+              <select
+                value={fxCurrency}
+                onChange={(e) => setFxCurrency(e.target.value as 'MYR' | 'THB' | 'AED' | 'SAR' | 'SGD' | 'USD')}
+                className="rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-extrabold text-slate-900"
+              >
+                <option value="MYR">MYR (Malaysia)</option>
+                <option value="THB">THB (Thailand)</option>
+                <option value="AED">AED (Dubai/UAE)</option>
+                <option value="SAR">SAR (Saudi/Umrah)</option>
+                <option value="SGD">SGD (Singapore)</option>
+                <option value="USD">USD (US Dollar)</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={0}
+                value={fxAmount}
+                onChange={(e) => setFxAmount(e.target.value)}
+                className="w-28 rounded-xl border border-slate-300 px-3 py-2 text-sm font-extrabold text-slate-900"
+              />
+              <span className="text-xs font-bold text-slate-500">{fxCurrency} =</span>
+              <span className="text-lg font-black text-emerald-700">
+                ৳{Math.round((Number(fxAmount) || 0) * (fxRates[fxCurrency] || 0)).toLocaleString()}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex gap-1">
+                {['10', '50', '100', '500'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setFxAmount(preset)}
+                    className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <label className="text-[11px] text-slate-500 flex items-center gap-1">
+                Rate:
+                <input
+                  type="number"
+                  step="0.1"
+                  value={fxRates[fxCurrency]}
+                  onChange={(e) =>
+                    setFxRates((prev) => ({ ...prev, [fxCurrency]: Number(e.target.value) || 0 }))
+                  }
+                  className="w-16 rounded border border-slate-200 px-1.5 py-0.5 text-[11px] font-bold text-slate-700"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
+            <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              🕒 {t.timeTitle}
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <div className="text-[10px] font-bold uppercase text-slate-500">Your Local Time</div>
+                <div className="text-lg font-black text-slate-900 mt-0.5">
+                  {clockNow.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </div>
+              </div>
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+                <div className="text-[10px] font-bold uppercase text-emerald-700">Dhaka (BDT)</div>
+                <div className="text-lg font-black text-emerald-900 mt-0.5">
+                  {clockNow.toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: '2-digit', minute: '2-digit' })}
+                </div>
+              </div>
+            </div>
+            <div className="text-[11px] text-slate-500">
+              Works 100% offline — helpful for calling family in Bangladesh and checking tour timings.
+            </div>
           </div>
         </section>
 

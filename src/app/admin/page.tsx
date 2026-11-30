@@ -25,6 +25,7 @@ import { Trip, EmergencyAlert } from '@/types/lttbd';
 import MinimalNav from '@/components/MinimalNav';
 import BrandIdentity from '@/components/BrandIdentity';
 import { loadSavedAdminEmail, saveAdminEmail, storeBrowserPasswordCredential } from '@/lib/client-credentials';
+import { formatStaffDisplayName, formatTripDateRange } from '@/lib/i18n';
 
 
 function localDateString(date: Date): string {
@@ -77,10 +78,23 @@ export default function AdminDashboardPage() {
         return;
       }
       const data = await res.json();
+      const loadedTrips: Trip[] = data.trips || [];
+      const loadedAlerts: EmergencyAlert[] = data.activeAlerts || [];
+      const raw = data.metrics || {};
+      const normalizedMetrics: DashboardMetrics = {
+        totalActiveTrips: raw.totalActiveTrips ?? raw.activeTrips ?? loadedTrips.filter((t) => t.status === 'active').length,
+        upcomingTrips: raw.upcomingTrips ?? loadedTrips.filter((t) => t.status === 'upcoming').length,
+        completedTrips: raw.completedTrips ?? raw.archivedTrips ?? loadedTrips.filter((t) => t.status === 'completed' || t.status === 'archived').length,
+        totalRegisteredTourists: raw.totalRegisteredTourists ?? raw.totalRegistered ?? 0,
+        currentlySharing: raw.currentlySharing ?? 0,
+        stoppedSharing: raw.stoppedSharing ?? 0,
+        offlineTourists: raw.offlineTourists ?? Math.max(0, (raw.totalRegisteredTourists ?? raw.totalRegistered ?? 0) - (raw.currentlySharing ?? 0) - (raw.stoppedSharing ?? 0)),
+        activeEmergencyRequests: raw.activeEmergencyRequests ?? raw.activeAlertsCount ?? loadedAlerts.length
+      };
       setMode(data.mode || 'local');
-      setMetrics(data.metrics || null);
-      setTrips(data.trips || []);
-      setActiveAlerts(data.activeAlerts || []);
+      setMetrics(normalizedMetrics);
+      setTrips(loadedTrips);
+      setActiveAlerts(loadedAlerts);
     } finally {
       setLoading(false);
     }
@@ -263,7 +277,7 @@ export default function AdminDashboardPage() {
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Signed in as <strong>{adminUser.name}</strong> ({adminUser.email})
+              Signed in as <strong>{formatStaffDisplayName(adminUser.name, adminUser.email, adminUser.role)}</strong>
             </p>
           </div>
         </div>
